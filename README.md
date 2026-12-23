@@ -61,7 +61,7 @@ Click **Remove** on the Link Player card in `chrome://extensions`. This also del
 - The title bar shows the site's logo and the video's real title.
 - **Move:** drag the video itself, anywhere except its progress bar, or the title bar. A click without moving still plays or pauses.
 - **Resize:** drag any edge or corner. The window keeps its shape, so the video always fits. The smallest size is 160×90, or 90×160 for tall videos. Size and position are remembered, separately for wide, square and tall videos. The window takes each video's own shape once it loads.
-- **Enlarge:** double-click the title bar. Double-click again to restore.
+- **Enlarge:** click ⤢ in the title bar, or double-click the bar. The same restores it. Narrow windows have only the double-click.
 - **Plays at once, with sound**, on every site.
 - **Close:** ✕ or `Esc`. The ↗ button opens the video on its own site.
 - `Ctrl`-click or `⌘`-click a link to open it in a tab without the player.
@@ -78,22 +78,23 @@ Off by default: a new video replaces the last one. Turn on **Multiple pop-ups** 
 - **The same link again** brings its open pop-up forward and plays it, instead of opening a copy.
 - **Close:** ✕ closes that one, `Esc` the front one, and `Shift`+`Esc` or `Shift`-click on ✕ all of them.
 
-## The history panel
+## The panel
 
 Click the extension's toolbar icon.
 
-- **Search** titles, links and chat names. Press `/` to jump to the search box, `Esc` to clear it.
+- **Click a video** to play it in your WhatsApp Web tab. Any other link opens in a new tab, and so do videos when no WhatsApp Web tab is open or the pop-up is off.
+- **Point at a row** for **Open in a new tab**, **Copy link** and **Delete**. Deleting can be undone from the message that appears.
+- **Opening a link again** the same day moves its row to the top instead of adding another. If it came from several chats, the row names them all.
+- **Search** titles, chats and links. Press `/` to jump to the search box, `Esc` to clear it.
 - **Filter:** All, Videos, or Other links. The counts follow your search.
-- Links are grouped by day, each with its site's logo (or the site's icon from Chrome).
-- Hover a link for **Play in WhatsApp** (opens it in the player in your WhatsApp Web tab), **Copy link** and **Delete**. Click the link itself to open it in a new tab.
-- **Delete** and **Clear all** can be undone from the message that appears.
-- **Export CSV** saves the links shown (time, site, title, chat, URL).
 - The **Pop-up** switch turns the player on or off. When it's off, links open in tabs and are still recorded.
 
 **Settings** (the sliders icon):
 
-- Switch the player on or off per site.
-- Turn **Save links I open** off to stop recording history.
+- **Multiple pop-ups:** see above.
+- **Sites that open in a pop-up:** switch each site on or off.
+- **History:** stop saving links, export all of them as CSV (time, site, title, chat, URL), or clear them. Clearing can be undone.
+- A short list of what you can do with the player.
 
 ## Permissions
 

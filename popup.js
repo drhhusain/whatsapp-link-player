@@ -113,30 +113,48 @@ function actionButton(svg, label, className, onClick) {
   return b;
 }
 
-function renderItem(h, q) {
-  const provider = providerOf(h);
-  const title = h.title || prettyUrl(h.url);
-  const metaParts = [h.title ? (h.author || provider || hostOf(h.url)) : provider, h.chat].filter(Boolean);
+// The chat comes first: it says who shared the link. The logo already tells the site.
+function metaOf(h) {
+  const about = h.title ? h.author || (!providerOf(h) && hostOf(h.url)) : providerOf(h);
+  const parts = [h.chat, about].filter(Boolean);
+  return parts.length ? parts : [hostOf(h.url)];
+}
 
-  const main = el("a", { className: "item-main", href: h.url, target: "_blank", rel: "noopener noreferrer", title: h.url });
+function renderItem(h, q) {
+  const title = h.title || prettyUrl(h.url);
+  const plays = isVideo(h) && whatsappTab && settings.enabled && settings.sites[providerOf(h)] !== false;
+
+  const main = el("a", { className: "item-main", href: h.url, target: "_blank", rel: "noopener noreferrer" });
+  main.title = `${plays ? "Play in WhatsApp" : "Open in a new tab"}\n${title}`;
+  if (plays) {
+    main.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // opens in a tab or window, as usual
+      e.preventDefault();
+      playInWhatsApp(h.url);
+    });
+  }
+  const tile = tileFor(h);
+  if (plays) tile.append(el("span", { className: "tile-play", innerHTML: UI.play }));
+
   const meta = el("span", { className: "meta" });
-  metaParts.forEach((p, i) => {
+  metaOf(h).forEach((part, i) => {
     if (i) meta.append(el("span", { className: "dot", textContent: "·" }));
-    meta.append(highlighted(p, q));
+    meta.append(highlighted(part, q));
   });
-  if (!metaParts.length) meta.append(hostOf(h.url));
-  main.append(tileFor(h), el("span", { className: "text" }, el("span", { className: "title" }, highlighted(title, q)), meta));
+  main.append(
+    tile,
+    el("span", { className: "text" },
+      el("span", { className: "title" }, highlighted(title, q)),
+      el("span", { className: "sub" }, meta, el("span", { className: "time", textContent: timeLabel(h.at) })))
+  );
 
   const actions = el("span", { className: "actions" });
-  if (provider && isVideo(h) && whatsappTab) {
-    actions.append(actionButton(UI.play, "Play in WhatsApp", "play", () => playInWhatsApp(h.url)));
-  }
+  if (plays) actions.append(actionButton(UI.external, "Open in a new tab", "open", () => chrome.tabs.create({ url: h.url })));
   actions.append(
     actionButton(UI.copy, "Copy link", "copy", () => copyLink(h.url)),
     actionButton(UI.trash, "Delete", "del", () => deleteEntry(h))
   );
-
-  return el("div", { className: "item", role: "listitem" }, main, el("span", { className: "time", textContent: timeLabel(h.at) }), actions);
+  return el("div", { className: "item", role: "listitem" }, main, actions);
 }
 
 function render() {
@@ -148,7 +166,7 @@ function render() {
   const videos = found.filter(isVideo).length;
   const counts = { all: found.length, videos, links: found.length - videos };
   for (const b of document.querySelectorAll(".segmented button")) {
-    b.querySelector(".count").textContent = history.length ? counts[b.dataset.filter] : "";
+    b.querySelector(".count").textContent = counts[b.dataset.filter];
   }
 
   const list = $("list");
@@ -165,12 +183,14 @@ function render() {
   list.replaceChildren(...nodes);
 
   const empty = !rows.length;
+  $("tools").hidden = !history.length; // nothing to search yet
+  $("open-whatsapp").hidden = Boolean(history.length || whatsappTab);
   list.hidden = empty;
   $("empty").hidden = !empty;
   if (empty) {
     const [icon, title, text] = !history.length
       ? [UI.link, settings.keepHistory ? "No links yet" : "History is off",
-         settings.keepHistory ? "Links you open in WhatsApp Web will show up here." : "Turn on “Save links I open” in Settings to keep a list of the links you open."]
+         settings.keepHistory ? "Click a link in a WhatsApp Web chat. Videos play in a pop-up, and every link you open is listed here." : "Turn on “Save links I open” in Settings to keep a list of the links you open."]
       : q
         ? [UI.search, "No matches", `Nothing matches “${$("search").value.trim()}”.`]
         : [UI.link, filter === "videos" ? "No videos yet" : "No other links yet", "Try another filter."];
@@ -179,8 +199,8 @@ function render() {
     $("empty").querySelector(".empty-text").textContent = text;
   }
 
-  $("total").textContent = history.length ? `${history.length} link${history.length === 1 ? "" : "s"}` : "";
-  $("export").disabled = !rows.length;
+  $("total").textContent = history.length ? `${history.length} link${history.length === 1 ? "" : "s"} saved` : "No links saved";
+  $("export").disabled = !history.length;
   $("clear").disabled = !history.length;
 }
 
@@ -240,10 +260,8 @@ function csvCell(v) {
 }
 
 $("export").addEventListener("click", () => {
-  const q = $("search").value.trim().toLowerCase();
-  const rows = history.filter((h) => matches(h, q));
   const lines = [["time", "site", "title", "chat", "url", "played_in_popup"].join(",")].concat(
-    rows.map((h) =>
+    history.map((h) =>
       [new Date(h.at).toISOString(), providerOf(h) || hostOf(h.url), h.title, h.chat, h.url, h.played ? "yes" : "no"]
         .map(csvCell).join(",")
     )
@@ -258,11 +276,13 @@ $("export").addEventListener("click", () => {
 
 // Clear all: confirm in place, then offer Undo.
 function setConfirming(on) {
-  $("bottom-actions").hidden = on;
+  $("history-actions").hidden = on;
   $("confirm").hidden = !on;
   if (on) {
-    $("confirm-text").textContent = `Clear all ${history.length} links?`;
+    $("total").textContent = `Clear all ${history.length} links?`;
     $("confirm-no").focus();
+  } else {
+    render();
   }
 }
 $("clear").addEventListener("click", () => setConfirming(true));
@@ -307,34 +327,42 @@ document.addEventListener("keydown", (e) => {
 
 const saveSettings = () => chrome.storage.local.set({ settings });
 
+// Made once: replacing a switch while it's being flipped would cut its animation short.
+const siteSwitches = {}; // site -> its checkbox
+for (const site of PROVIDERS) {
+  const input = el("input", { type: "checkbox" });
+  input.setAttribute("role", "switch");
+  input.addEventListener("change", () => {
+    settings.sites[site] = input.checked;
+    saveSettings();
+  });
+  siteSwitches[site] = input;
+  $("site-rows").append(
+    el("label", { className: "site" },
+      el("span", { className: "site-logo", innerHTML: BRANDS[site].svg }),
+      el("span", { className: "row-title", textContent: site }),
+      el("span", { className: "switch" }, input, el("span", { className: "track" })))
+  );
+}
+
 function renderSettings() {
   $("enabled").checked = settings.enabled;
   $("off-banner").hidden = settings.enabled;
   $("keep-history").checked = settings.keepHistory;
   $("multiple").checked = settings.multiple;
 
-  const rows = PROVIDERS.map((p) => {
-    const input = el("input", { type: "checkbox", checked: settings.sites[p] !== false });
-    input.setAttribute("role", "switch");
-    input.setAttribute("aria-label", `Play ${p} links in the pop-up`);
-    input.addEventListener("change", () => {
-      settings.sites[p] = input.checked;
-      saveSettings();
-    });
-    const tile = el("span", { className: "tile" });
-    tile.innerHTML = BRANDS[p].svg;
-    return el("li", { className: "row" },
-      tile,
-      el("span", { className: "row-text" }, el("span", { className: "row-title", textContent: p })),
-      el("label", { className: "switch" }, input, el("span", { className: "track" })));
-  });
-  $("site-rows").replaceChildren(...rows);
+  for (const [site, input] of Object.entries(siteSwitches)) input.checked = settings.sites[site] !== false;
 }
 
 $("enabled").addEventListener("change", (e) => {
   settings.enabled = e.target.checked;
   saveSettings();
 });
+$("turn-on").addEventListener("click", () => {
+  settings.enabled = true;
+  saveSettings();
+});
+$("open-whatsapp").addEventListener("click", () => chrome.tabs.create({ url: "https://web.whatsapp.com/" }));
 $("multiple").addEventListener("change", (e) => {
   settings.multiple = e.target.checked;
   saveSettings();
@@ -347,6 +375,7 @@ $("keep-history").addEventListener("change", (e) => {
 function showView(name) {
   $("view-history").hidden = name !== "history";
   $("view-settings").hidden = name !== "settings";
+  if (!$("confirm").hidden) setConfirming(false);
   (name === "settings" ? $("close-settings") : $("open-settings")).focus();
 }
 $("open-settings").addEventListener("click", () => showView("settings"));
@@ -363,7 +392,8 @@ document.addEventListener("keydown", (e) => {
 $("open-settings").innerHTML = UI.settings;
 $("close-settings").innerHTML = UI.back;
 document.querySelector(".search-icon").innerHTML = UI.search;
-$("version").textContent = `Version ${chrome.runtime.getManifest().version} · History stays on this computer`;
+$("version").textContent = `Link Player ${chrome.runtime.getManifest().version}`;
+if (navigator.platform.startsWith("Mac")) $("mod").textContent = "⌘";
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;

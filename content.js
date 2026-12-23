@@ -179,14 +179,16 @@
     @keyframes wlp-pulse { to { opacity: .4; } }
     /* Small windows keep the title as long as a few words of it fit. */
     .win { container-type: inline-size; }
+    @container (max-width: 330px) { .btn.size { display: none; } }
     @container (max-width: 200px) { .btn.open { display: none; } .bar { gap: 8px; } }
     @container (max-width: 125px) { .title { visibility: hidden; } }
     .title .sub { font-weight: 400; color: #9aa0a6; margin-left: 6px; }
     .btn {
       all: unset; box-sizing: border-box; cursor: pointer; width: 30px; height: 30px; border-radius: 8px;
-      display: grid; place-items: center; color: #9aa0a6; flex: none;
+      display: grid; place-items: center; color: #b4b9bf; flex: none;
       transition: background-color 120ms, color 120ms;
     }
+    .btn + .btn { margin-left: -8px; }
     .btn svg { width: 16px; height: 16px; }
     .btn:hover { background: rgba(255,255,255,.08); color: #fff; }
     .btn:active { background: rgba(255,255,255,.14); }
@@ -431,10 +433,11 @@
     root.innerHTML = `
       <style>${PLAYER_CSS}</style>
       <div class="win" role="dialog" aria-label="${embed.provider} video">
-        <div class="bar" title="Drag to move · Double-click to enlarge">
+        <div class="bar">
           <span class="logo">${brand ? brand.svg : UI.play}</span>
           <span class="title"></span>
           <a class="btn open" target="_blank" rel="noopener noreferrer" title="Open on ${embed.provider}" aria-label="Open on ${embed.provider}">${UI.external}</a>
+          <button class="btn size"></button>
           <button class="btn close" title="Close (Esc) · Shift-click closes all" aria-label="Close player">${UI.close}</button>
         </div>
         <div class="stage">
@@ -589,20 +592,28 @@
     }
     const save = () => {
       restoreRect = null;
+      showSizeButton();
       wasPlacedByHand = true;
       if (!isAttached()) return;
       chrome.storage.local.set({ [layout.key]: rect });
     };
 
+    const sizeButton = root.querySelector(".size");
+    function showSizeButton() {
+      sizeButton.innerHTML = restoreRect ? UI.restore : UI.enlarge;
+      sizeButton.title = `${restoreRect ? "Restore" : "Enlarge"} (double-click the title bar)`;
+      sizeButton.setAttribute("aria-label", restoreRect ? "Restore size" : "Enlarge");
+    }
+    showSizeButton();
+    function toggleLarge() {
+      const back = restoreRect;
+      restoreRect = back ? null : rect;
+      moveTo(back ?? largeRect(layout));
+      showSizeButton();
+    }
+    sizeButton.addEventListener("click", toggleLarge);
     bar.addEventListener("dblclick", (e) => {
-      if (e.target.closest(".btn")) return;
-      if (restoreRect) {
-        moveTo(restoreRect);
-        restoreRect = null;
-      } else {
-        restoreRect = rect;
-        moveTo(largeRect(layout));
-      }
+      if (!e.target.closest(".btn")) toggleLarge();
     });
 
     // Drag by the title bar.

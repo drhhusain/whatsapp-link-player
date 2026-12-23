@@ -69,10 +69,47 @@ function updateHistory(change) {
   return historyQueue;
 }
 
+// The same link can come with different tracking codes, and the same video in different forms
+// (youtu.be/…, youtube.com/watch?v=…).
+const TRACKING = /^(utm_.+|fbclid|gclid|igshid|igsh|si)$/;
+function linkKey(url) {
+  try {
+    const u = new URL(toEmbed(url)?.src || url);
+    u.searchParams.delete("start"); // same video, from another moment
+    for (const name of [...u.searchParams.keys()]) if (TRACKING.test(name)) u.searchParams.delete(name);
+    return u.href;
+  } catch {
+    return url;
+  }
+}
+
+// One row per link per day. Opening a link again moves its row to the top, with the newest time.
+// If it was shared in several chats, the row names them all, the latest first.
+function mergeRepeats(history) {
+  const rows = new Map();
+  for (const entry of history) { // newest first
+    const key = `${new Date(entry.at).toDateString()} ${linkKey(entry.url)}`;
+    const row = rows.get(key);
+    if (!row) {
+      rows.set(key, { ...entry });
+      continue;
+    }
+    const chats = [row.chat, entry.chat].filter(Boolean).join(", ").split(", ");
+    row.chat = [...new Set(chats)].join(", ");
+    row.title ||= entry.title;
+    row.author ||= entry.author;
+    if (entry.video === false) row.video ??= false;
+  }
+  return [...rows.values()];
+}
+
+// History from before repeats were merged.
+chrome.runtime.onInstalled.addListener(() => updateHistory(mergeRepeats));
+
 async function logEntry(entry) {
   const settings = readSettings(await chrome.storage.local.get(["settings", "enabled"]));
   if (!settings.keepHistory) return;
-  await updateHistory((h) => [entry, ...h]);
+  await updateHistory((h) => mergeRepeats([entry, ...h]));
   const meta = await getMeta(entry.url);
   if (meta) updateHistory((h) => h.map((e) => (e.id === entry.id ? { ...e, ...meta } : e)));
 }
