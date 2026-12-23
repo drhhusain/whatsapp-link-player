@@ -15,7 +15,12 @@ You need Chrome on a computer. It takes about a minute.
 
 1. **Download:** on this page, click the green **Code** button, then **Download ZIP**.
 2. **Unzip:** double-click the ZIP. On Windows, right-click it and choose **Extract All**. Move the folder somewhere you'll keep it, because Chrome runs the extension from there.
-3. **Open the extensions page:** type `chrome://extensions` in Chrome's address bar and press Enter.
+3. **Open the extensions page:** copy this, paste it into Chrome's address bar and press Enter.
+
+   ```text
+   chrome://extensions
+   ```
+
 4. **Turn on Developer mode** with the switch at the top right.
 5. **Click Load unpacked** and select the unzipped folder, the one with `manifest.json` in it.
 6. **Try it:** open [WhatsApp Web](https://web.whatsapp.com) and click a video link in a chat.
