@@ -1,0 +1,147 @@
+{
+  "manifest_version": 3,
+  "name": "Link Player for WhatsApp Web",
+  "version": "0.8.0",
+  "description": "Play YouTube, Instagram, Facebook, X and other video links in a pop-up on WhatsApp Web, and find every link you opened.",
+  "permissions": [
+    "storage",
+    "favicon",
+    "scripting",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://web.whatsapp.com/*",
+    "https://www.youtube.com/*",
+    "https://vimeo.com/*",
+    "https://www.loom.com/*",
+    "https://fb.watch/*",
+    "https://*.facebook.com/*",
+    "https://*.instagram.com/*",
+    "https://platform.twitter.com/*",
+    "https://publish.x.com/*",
+    "https://www.threads.com/*",
+    "https://www.threads.net/*",
+    "https://*.snapchat.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Link Player",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "page-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "embeds.js",
+        "icons.js",
+        "insert-node.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.facebook.com/plugins/video.php*",
+        "https://www.instagram.com/*/embed/*",
+        "https://platform.twitter.com/embed/Tweet.html*",
+        "https://www.threads.com/*/embed*",
+        "https://www.snapchat.com/*/embed*"
+      ],
+      "js": [
+        "player-start.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.instagram.com/*/embed/*",
+        "https://platform.twitter.com/embed/Tweet.html*",
+        "https://www.threads.com/*/embed*",
+        "https://www.snapchat.com/*/embed*"
+      ],
+      "css": [
+        "player-solo.css"
+      ],
+      "js": [
+        "player-solo.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/embed/*",
+        "https://www.facebook.com/plugins/video.php*",
+        "https://www.instagram.com/*/embed/*",
+        "https://platform.twitter.com/embed/Tweet.html*",
+        "https://www.threads.com/*/embed*",
+        "https://www.snapchat.com/*/embed*"
+      ],
+      "css": [
+        "player-hover.css"
+      ],
+      "js": [
+        "player-hover.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/embed/*",
+        "https://www.facebook.com/plugins/video.php*",
+        "https://www.instagram.com/*/embed/*",
+        "https://platform.twitter.com/embed/Tweet.html*",
+        "https://www.threads.com/*/embed*",
+        "https://www.snapchat.com/*/embed*",
+        "https://player.vimeo.com/video/*",
+        "https://www.loom.com/embed/*"
+      ],
+      "js": [
+        "player-sync.js",
+        "player-drag.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "player.html",
+        "player.js",
+        "embeds.js"
+      ],
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ]
+    }
+  ]
+}

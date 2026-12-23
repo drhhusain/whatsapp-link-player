@@ -1,0 +1,122 @@
+# Link Player for WhatsApp Web
+
+A Chrome extension for WhatsApp Web. It plays shared videos in a floating window inside WhatsApp, instead of opening a new tab, and keeps a searchable history of every link you open.
+
+- **Videos play in place:** YouTube (videos, Shorts, live, `t=` start times), Instagram (Reels and video posts), Facebook (videos, Reels, short links), X, Threads, Snapchat Spotlight, Vimeo and Loom.
+- **Posts without a playable video** (a text post on X, a photo on Instagram) open in a new tab by themselves after a second or two.
+- **Other links** open in a new tab, as usual.
+- **History:** every link you click is saved with its title, the chat it came from and the time. Click the toolbar icon to see it.
+
+## Install
+
+![Animated guide: download the ZIP from GitHub, unzip it, open chrome://extensions, turn on Developer mode, click Load unpacked and select the folder, then click a video link in WhatsApp Web](docs/install.gif)
+
+You need Chrome on a computer. It takes about a minute.
+
+1. **Download:** on this page, click the green **Code** button, then **Download ZIP**.
+2. **Unzip:** double-click the ZIP. On Windows, right-click it and choose **Extract All**. Move the folder somewhere you'll keep it, because Chrome runs the extension from there.
+3. **Open the extensions page:** type `chrome://extensions` in Chrome's address bar and press Enter.
+4. **Turn on Developer mode** with the switch at the top right.
+5. **Click Load unpacked** and select the unzipped folder, the one with `manifest.json` in it.
+6. **Try it:** open [WhatsApp Web](https://web.whatsapp.com) and click a video link in a chat.
+
+To see your link history and the settings, click the puzzle icon in Chrome's toolbar, then **Link Player**. Click the pin next to it to keep it in the toolbar.
+
+Edge, Brave, Opera and other Chromium browsers should work the same way, but only Chrome has been tested. Firefox and Safari aren't supported.
+
+### Update
+
+Download the ZIP again and replace the files in your folder. Then click the reload icon on the Link Player card in `chrome://extensions`. WhatsApp tabs that are already open pick up the new version by themselves.
+
+### If something doesn't work
+
+| Problem | Fix |
+| --- | --- |
+| "Manifest file is missing or unreadable" | You selected the wrong folder. Pick the one that directly contains `manifest.json`; unzipping sometimes puts it one folder deeper. |
+| The extension vanished or stopped loading | The folder was moved or deleted. Put it back, or click **Load unpacked** again. |
+| Links still open in a tab | Click the toolbar icon and check that **Pop-up** is on, and that the site is on in Settings. |
+| A video says it's unavailable | Its owner may not allow embedding, or it needs you to be signed in. Click ↗ to open it on its own site. |
+
+## Uninstall
+
+Click **Remove** on the Link Player card in `chrome://extensions`. This also deletes your link history.
+
+## The player window
+
+- The title bar shows the site's logo and the video's real title.
+- **Move:** drag the video itself, anywhere except its progress bar, or the title bar. A click without moving still plays or pauses.
+- **Resize:** drag any edge or corner. The window keeps its shape, so the video always fits. The smallest size is 160×90, or 90×160 for tall videos. Size and position are remembered, separately for wide, square and tall videos. The window takes each video's own shape once it loads.
+- **Enlarge:** double-click the title bar. Double-click again to restore.
+- **Plays at once, with sound**, on every site.
+- **Close:** ✕ or `Esc`. The ↗ button opens the video on its own site.
+- `Ctrl`-click or `⌘`-click a link to open it in a tab without the player.
+
+While a video plays you see only the video. The title bar shows while the pointer is over the window, and the video's controls show while it is over the player. Both go as soon as the pointer leaves, even when the video is paused. Facebook's recommended videos are removed.
+
+### Multiple pop-ups
+
+Off by default: a new video replaces the last one. Turn on **Multiple pop-ups** in Settings to open each video in its own pop-up.
+
+- **One plays at a time.** Opening or starting a video pauses the others where they are. Click a paused one to carry on; that pauses the rest.
+- **Placement:** a new pop-up takes a free spot, a little smaller if needed. When the screen is full, they stack.
+- **Click a pop-up** to bring it to the front.
+- **The same link again** brings its open pop-up forward and plays it, instead of opening a copy.
+- **Close:** ✕ closes that one, `Esc` the front one, and `Shift`+`Esc` or `Shift`-click on ✕ all of them.
+
+## The history panel
+
+Click the extension's toolbar icon.
+
+- **Search** titles, links and chat names. Press `/` to jump to the search box, `Esc` to clear it.
+- **Filter:** All, Videos, or Other links. The counts follow your search.
+- Links are grouped by day, each with its site's logo (or the site's icon from Chrome).
+- Hover a link for **Play in WhatsApp** (opens it in the player in your WhatsApp Web tab), **Copy link** and **Delete**. Click the link itself to open it in a new tab.
+- **Delete** and **Clear all** can be undone from the message that appears.
+- **Export CSV** saves the links shown (time, site, title, chat, URL).
+- The **Pop-up** switch turns the player on or off. When it's off, links open in tabs and are still recorded.
+
+**Settings** (the sliders icon):
+
+- Switch the player on or off per site.
+- Turn **Save links I open** off to stop recording history.
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| `web.whatsapp.com` | Runs the player on WhatsApp Web, and lets **Play in WhatsApp** find your tab. |
+| `youtube.com`, `vimeo.com`, `loom.com`, `publish.x.com` | Looks up video titles through each site's public oEmbed endpoint. |
+| `instagram.com`, `threads.com`, `threads.net`, `snapchat.com`, `platform.twitter.com` | Reads video titles, follows Instagram and Snapchat short links, and shows only the video in each site's embed. |
+| `facebook.com`, `fb.watch` | Reads video titles and follows Facebook short links to the video. This uses your Facebook login, so short links to friends-only videos still resolve. Nothing else is read. |
+| `declarativeNetRequestWithHostAccess` | Removes two headers, only inside this extension's player window: the one that stops Facebook, Instagram and Threads from starting by themselves, and the one that stops Snapchat's embed from loading in an extension page. |
+| `favicon` | Shows site icons in the history from Chrome's own icon cache. No request leaves your computer. |
+| `scripting` | Attaches the player to WhatsApp Web tabs that were already open when the extension was installed, updated or switched on. |
+| `storage` | Keeps settings and history on this computer only (up to 500 links). Nothing is sent anywhere. |
+
+## How it works
+
+| File | Role |
+| --- | --- |
+| `embeds.js` | Turns a shared link into a player URL; holds the settings model. Shared by every script. |
+| `icons.js` | Site logos (official marks from [Simple Icons](https://simpleicons.org), CC0) and UI icons. |
+| `content.js` | On WhatsApp Web: catches link clicks, reports them for the history, and draws the player window (in a shadow root, so WhatsApp's styles can't leak in). |
+| `page-hook.js` | Runs in WhatsApp's own page and wraps `window.open`, for links WhatsApp opens from code (for example, link preview cards). |
+| `background.js` | Writes history (one writer, so two WhatsApp tabs can't overwrite each other), fetches titles, follows Facebook short links, attaches the player to WhatsApp tabs that are already open, opens posts without a video in a tab, and sets the header rules above. |
+| `player.html` / `player.js` | Hosts every player except YouTube. WhatsApp's Content Security Policy allows only `*.youtube.com` frames, so the others go through this extension page. It frames only known player URLs. |
+| `player-start.js` | Runs inside Facebook, Instagram, X, Threads and Snapchat embeds: starts the video with sound and reports its shape. Leaves the controls alone once you use them. |
+| `player-solo.js` / `.css` | Runs inside Instagram, X, Threads and Snapchat embeds: shows only the post's video, with Chrome's own controls, or reports that there is none. |
+| `insert-node.js` | Adds the player window to the page, without WhatsApp's policy notice landing on this extension's error page. |
+| `player-sync.js` | Runs inside every embed: lets only one pop-up play at a time, and reports clicks and `Esc` made inside the player. |
+| `player-drag.js` | Runs inside every embed: lets you move the pop-up by dragging the video. |
+| `player-hover.js` / `.css` | Runs inside every embed except Vimeo and Loom: hides the controls unless the pointer is over the player. Also removes Facebook's recommended videos. |
+| `popup.*` | The history panel and settings. Follows the system's light or dark theme. |
+
+WhatsApp Web sends `Cross-Origin-Embedder-Policy: require-corp`, which blocks embedded players unless they load without cookies. The player therefore uses a `credentialless` iframe, so it isn't signed in to YouTube, Facebook or Vimeo.
+
+## Known limits
+
+- Because the player isn't signed in: YouTube Premium doesn't apply (ads may show), and age-restricted, private and friends-only videos don't play. Use ↗ for those.
+- Videos whose owners turned off embedding show an error in the player. Use ↗.
+- Some Instagram videos (often ones with licensed music) only play on Instagram, so those open in a tab.
+- TikTok, Dailymotion, Reddit and Twitch links open in a tab. TikTok is blocked in India, Dailymotion and Reddit refused to load in testing, and Twitch doesn't allow embedding in an extension page.
+- The chat name comes from WhatsApp's page layout (`#main header`). If WhatsApp changes that layout, the name may come out blank while the rest keeps working.

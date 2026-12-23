@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<!-- The install guide's animation: drawn imitations of GitHub, Finder, Chrome and WhatsApp Web.
+     docs/install.gif is a capture of this page at 10 frames per second: render(t) draws the
+     moment t, in seconds. Open this file in a browser to watch it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Install guide animation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 960px; height: 680px; overflow: hidden; background: #dfe5ea; position: relative;
+    font: 13px/20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1f1f1f; }
+  .abs { position: absolute; }
+  [hidden] { display: none !important; }
+
+  /* Step caption */
+  #caption { left: 0; right: 0; bottom: 0; height: 64px; background: #10201b; color: #fff; display: flex; align-items: center; gap: 14px; padding: 0 28px; }
+  #num { width: 32px; height: 32px; border-radius: 50%; background: #1fbf83; color: #06251a; font: 700 17px/32px inherit; text-align: center; font-weight: 700; font-size: 17px; line-height: 32px; }
+  #text { font-size: 19px; font-weight: 600; }
+  #text b { color: #5fe3b0; font-weight: 600; }
+  #dots { margin-left: auto; display: flex; gap: 7px; }
+  #dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a5048; }
+  #dots i.on { background: #1fbf83; }
+
+  /* Browser window */
+  .window { left: 20px; top: 16px; width: 920px; height: 584px; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 14px 34px rgba(20,40,50,.22); }
+  .lights { display: flex; gap: 8px; } .lights i { width: 12px; height: 12px; border-radius: 50%; }
+  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .tabs { height: 40px; background: #d3e3fd; padding: 0 14px; display: flex; align-items: center; gap: 18px; }
+  .tab { align-self: flex-end; height: 34px; width: 230px; background: #fff; border-radius: 10px 10px 0 0; padding: 7px 12px; display: flex; gap: 8px; font-size: 12px; white-space: nowrap; overflow: hidden; }
+  .tab svg { width: 16px; height: 16px; margin-top: 2px; flex: none; }
+  .toolbar { height: 42px; display: flex; align-items: center; gap: 14px; padding: 0 14px; color: #474747; }
+  .toolbar > svg { width: 17px; height: 17px; flex: none; }
+  .omni { flex: 1; height: 30px; border-radius: 15px; background: #edf2fa; padding: 5px 14px; font-size: 13px; color: #1f1f1f; white-space: pre; }
+  .omni.focus { background: #fff; box-shadow: 0 0 0 2px #0b57d0; }
+  .page { left: 0; right: 0; top: 82px; bottom: 0; background: #fff; overflow: hidden; }
+
+  /* GitHub */
+  .gh { color: #1f2328; }
+  .gh .head { height: 48px; background: #f6f8fa; border-bottom: 1px solid #d1d9e0; display: flex; align-items: center; gap: 12px; padding: 0 20px; font-size: 14px; }
+  .gh .head svg { width: 26px; height: 26px; }
+  .gh .main { left: 20px; top: 66px; width: 640px; }
+  .gh .btn { height: 32px; border-radius: 6px; border: 1px solid #d1d9e0; background: #f6f8fa; padding: 5px 12px; font-size: 14px; font-weight: 500; display: inline-flex; gap: 6px; }
+  .gh .btn.green { background: #1f883d; border-color: #1a7f37; color: #fff; }
+  .gh table { width: 640px; border: 1px solid #d1d9e0; border-radius: 6px; border-spacing: 0; margin-top: 14px; }
+  .gh td { padding: 8px 14px; border-top: 1px solid #d1d9e0; font-size: 14px; color: #59636e; } .gh tr:first-child td { border-top: 0; background: #f6f8fa; }
+  .gh td:first-child { color: #1f2328; } .gh td svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 9px; }
+  .menu { right: 0; top: 38px; width: 320px; background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #d1d9e0, 0 8px 24px rgba(66,74,83,.2); font-size: 14px; }
+  .menu .row { padding: 10px 16px; border-top: 1px solid #d1d9e0; display: flex; gap: 10px; align-items: center; }
+  .menu .row.hot { background: #eef1f4; }
+  .menu .row svg { width: 16px; height: 16px; }
+
+  /* Finder and folder picker */
+  .finder { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.14), 0 18px 50px rgba(20,40,50,.32); }
+  .finder .side { left: 0; top: 0; bottom: 0; width: 170px; background: #eceef0; padding: 52px 10px 0; border-right: 1px solid #dcdfe2; }
+  .finder .side div { padding: 4px 10px; border-radius: 6px; margin-bottom: 2px; color: #333; }
+  .finder .side div.on { background: #d5d9dd; }
+  .finder .side small { display: block; color: #8a8f94; font-size: 11px; font-weight: 600; padding: 0 10px 4px; }
+  .file { width: 128px; text-align: center; font-size: 12px; line-height: 16px; }
+  .file .pic { width: 84px; height: 76px; margin: 0 auto 5px; border-radius: 8px; display: grid; place-items: center; }
+  .file.sel .pic { background: #dfe3e6; } .file.sel span { background: #0a63d9; color: #fff; border-radius: 4px; padding: 1px 5px; -webkit-box-decoration-break: clone; }
+  .line { left: 170px; right: 0; height: 26px; padding: 3px 16px; display: flex; gap: 8px; } .line svg { width: 18px; height: 18px; margin-top: 1px; }
+  .line.sel { background: #0a63d9; color: #fff; }
+  .mac { height: 28px; padding: 3px 16px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px #c9cdd1; } .mac.blue { background: #0a7aff; color: #fff; box-shadow: none; } .mac.off { opacity: .45; }
+
+  /* chrome://extensions, sizes measured from Chrome */
+  .ext h1 { left: 59px; top: 14px; font-size: 22px; font-weight: 500; line-height: 28px; }
+  .toggle { width: 26px; height: 16px; border-radius: 8px; border: 1px solid #747775; background: #e1e3e1; } .toggle i { position: absolute; left: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: #747775; }
+  .toggle.on { background: #0b57d0; border-color: #0b57d0; } .toggle.on i { left: 11px; top: 1px; width: 12px; height: 12px; background: #fff; }
+  .pill { height: 36px; border-radius: 18px; border: 1px solid #a8c7fa; color: #0b57d0; font-weight: 600; padding: 7px 16px; background: #fff; } .pill.hot { background: #e8f0fe; }
+  .drawer { left: 0; right: 0; top: 56px; height: 58px; border-bottom: 1px solid #d3d3d3; padding: 10px 24px; display: flex; gap: 19px; }
+  .card { width: 400px; height: 208px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(60,64,67,.35), 0 1px 5px 1px rgba(60,64,67,.18); color: #444746; }
+
+  /* WhatsApp Web */
+  .wa .rail { left: 0; top: 0; bottom: 0; width: 56px; background: #f0f2f5; border-right: 1px solid #dfe3e6; }
+  .wa .list { left: 56px; top: 0; bottom: 0; width: 264px; background: #fff; border-right: 1px solid #dfe3e6; }
+  .wa .chat { left: 320px; top: 0; right: 0; bottom: 0; background: #efeae2; }
+  .wa .person { height: 64px; padding: 11px 14px; display: flex; gap: 12px; } .wa .person.on { background: #f0f2f5; }
+  .wa .face { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 16px; }
+  .wa .bubble { background: #fff; border-radius: 8px; padding: 7px 10px; box-shadow: 0 1px 1px rgba(11,20,26,.13); font-size: 14px; } .wa .bubble a { color: #027eb5; }
+
+  /* The extension's pop-up */
+  .player { width: 400px; height: 265px; border-radius: 12px; background: #000; box-shadow: 0 2px 6px rgba(0,0,0,.25), 0 24px 56px -8px rgba(0,0,0,.55); overflow: hidden; }
+  .player .bar { height: 40px; background: #17191c; color: #e8eaed; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-weight: 600; } .player .bar svg { width: 18px; height: 18px; flex: none; } .player .bar .x { color: #9aa0a6; width: 16px; height: 16px; }
+  .scene { left: 0; top: 40px; width: 400px; height: 225px; overflow: hidden; background: linear-gradient(#20386b, #e8896b 62%, #f7c88a); }
+  .hill { border-radius: 50%; }
+
+  #cursor { width: 22px; height: 26px; z-index: 50; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+  #ring { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid #1fbf83; z-index: 49; }
+</style>
+</head>
+<body>
+  <!-- 1. GitHub -->
+  <section class="abs window" id="s-github">
+    <div class="tabs"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#1f2328"/></svg>whatsapp-link-player</span></div>
+    <div class="toolbar"><svg data-i="back"></svg><svg data-i="fwd"></svg><svg data-i="reload"></svg><span class="omni">github.com/drhhusain/whatsapp-link-player</span></div>
+    <div class="abs page gh">
+      <div class="head"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#1f2328"/><path d="M5 6.2 6 4.6l1 .8h2l1-.8 1 1.6c.6 2.6-.8 3.8-2 4v2.2H7v-2.2c-1.200-.2-2.600-1.400-2-4z" fill="#fff"/></svg><span>drhhusain&ensp;/&ensp;<b>whatsapp-link-player</b></span></div>
+      <div class="abs main">
+        <div style="display:flex;justify-content:space-between"><span class="btn">main&ensp;▾</span><span class="btn green" id="gh-code">&lt;&gt;&ensp;Code&ensp;▾</span></div>
+        <table>
+          <tr><td colspan="2"><b>Link Player for WhatsApp Web</b></td></tr>
+          <tr><td><svg data-i="folder"></svg>docs</td><td>Install guide</td></tr>
+          <tr><td><svg data-i="folder"></svg>icons</td><td>Toolbar icons</td></tr>
+          <tr><td><svg data-i="doc"></svg>README.md</td><td>How to install and use it</td></tr>
+          <tr><td><svg data-i="doc"></svg>background.js</td><td>Titles and history</td></tr>
+          <tr><td><svg data-i="doc"></svg>content.js</td><td>The pop-ups</td></tr>
+          <tr><td><svg data-i="doc"></svg>manifest.json</td><td>Extension settings</td></tr>
+          <tr><td><svg data-i="doc"></svg>popup.html</td><td>History panel</td></tr>
+        </table>
+        <div class="abs menu" id="gh-menu">
+          <div style="padding:12px 16px;font-weight:600">Clone<div style="margin-top:8px;font:12px/28px ui-monospace,Menlo,monospace;background:#f6f8fa;border:1px solid #d1d9e0;border-radius:6px;padding:0 10px;overflow:hidden;white-space:nowrap">https://github.com/drhhusain/whatsapp…</div></div>
+          <div class="row"><svg data-i="desktop"></svg>Open with GitHub Desktop</div>
+          <div class="row" id="gh-zip"><svg data-i="zip"></svg>Download ZIP</div>
+        </div>
+      </div>
+      <div class="abs" style="left:700px;top:70px;width:190px;color:#59636e;font-size:14px"><b style="color:#1f2328;font-size:16px">About</b><p style="margin-top:10px">Play video links in a pop-up on WhatsApp Web.</p></div>
+    </div>
+  </section>
+
+  <!-- 2. Finder -->
+  <section class="abs finder" id="s-finder" style="left:150px;top:84px;width:660px;height:420px">
+    <div class="abs side"><small>Favourites</small><div>Desktop</div><div>Documents</div><div class="on">Downloads</div></div>
+    <span class="abs lights" style="left:16px;top:18px"><i></i><i></i><i></i></span>
+    <b class="abs" style="left:196px;top:16px;font-size:15px">Downloads</b>
+    <div class="abs file" id="f-zip" style="left:220px;top:96px"><div class="pic"><svg width="56" height="66" viewBox="0 0 56 66"><path d="M4 2h34l14 14v48H4z" fill="#fff" stroke="#b9bec3" stroke-width="2"/><path d="M38 2v14h14" fill="#e8ebed" stroke="#b9bec3" stroke-width="2"/><path d="M24 4h6v5h-6zm0 10h6v5h-6zm0 10h6v5h-6zm-2 10h10v13H22z" fill="#9aa1a7"/></svg></div><span>whatsapp-link-player-main.zip</span></div>
+    <div class="abs file" id="f-dir" style="left:390px;top:96px"><div class="pic"><svg width="72" height="58" viewBox="0 0 24 19"><path d="M1 3a2 2 0 0 1 2-2h5l2 2.500h11a2 2 0 0 1 2 2V16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="#46b0e8"/><path d="M1 6.500h22V16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="#6fc6f3"/></svg></div><span>whatsapp-link-player-main</span></div>
+  </section>
+
+  <!-- 3 to 5. Chrome's extensions page -->
+  <section class="abs window" id="s-chrome">
+    <div class="tabs"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><svg data-i="puzzle"></svg><span id="c-tab">Extensions</span></span></div>
+    <div class="toolbar"><svg data-i="back"></svg><svg data-i="fwd"></svg><svg data-i="reload"></svg><span class="omni" id="c-omni"></span></div>
+    <div class="abs page ext" id="c-page">
+      <svg class="abs" style="left:26px;top:19px;width:16px;height:18px" viewBox="0 0 16 18"><path d="M0 4h16M0 9h16M0 14h16" stroke="#1f1f1f" stroke-width="2"/></svg>
+      <h1 class="abs">Extensions</h1>
+      <span class="abs" style="right:52px;top:18px">Developer mode</span>
+      <span class="abs toggle" id="c-dev" style="right:14px;top:20px"><i></i></span>
+      <div class="abs drawer" id="c-drawer"><span class="pill" id="c-load">Load unpacked</span><span class="pill">Pack extension</span><span class="pill">Update</span></div>
+      <div class="abs" id="c-list" style="left:94px;top:166px">
+        <div style="font-size:16px;margin-bottom:16px">All extensions</div>
+        <div class="card" style="position:relative">
+          <img class="abs" src="../../icons/128.png" style="left:26px;top:22px;width:36px;height:36px" alt="">
+          <div class="abs" style="left:92px;top:16px;color:#1f1f1f">Link Player for WhatsApp Web&ensp;<span style="color:#444746" id="version"></span></div>
+          <div class="abs" style="left:92px;top:40px;width:275px">Play YouTube, Instagram, Facebook, X and other video links in a pop-up on WhatsApp Web, and find every link you opened.</div>
+          <span class="abs pill" style="left:8px;top:166px">Details</span><span class="abs pill" style="left:93px;top:166px">Remove</span>
+          <span class="abs toggle on" style="right:20px;top:176px"><i></i></span>
+        </div>
+      </div>
+      <div class="abs" id="c-empty" style="left:0;right:0;top:220px;text-align:center;color:#444746;font-size:15px">Your extensions will show up here</div>
+    </div>
+    <div class="abs" id="c-dim" style="inset:0;background:rgba(0,0,0,.18)"></div>
+  </section>
+  <section class="abs finder" id="s-picker" style="left:190px;top:130px;width:580px;height:350px">
+    <div class="abs side"><small>Favourites</small><div>Desktop</div><div>Documents</div><div class="on">Downloads</div></div>
+    <b class="abs" style="left:186px;top:14px">Downloads</b>
+    <div class="abs line" id="p-dir" style="top:52px"><svg data-i="folder"></svg>whatsapp-link-player-main</div>
+    <div class="abs line" style="top:78px;color:#a5aab0"><svg data-i="zip" style="color:#a5aab0"></svg>whatsapp-link-player-main.zip</div>
+    <div class="abs" style="left:170px;right:0;bottom:0;height:54px;border-top:1px solid #dcdfe2"></div>
+    <span class="abs mac" style="right:104px;bottom:13px">Cancel</span><span class="abs mac blue" id="p-select" style="right:18px;bottom:13px">Select</span>
+  </section>
+
+  <!-- 6. WhatsApp Web -->
+  <section class="abs window" id="s-whatsapp">
+    <div class="tabs"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#25d366"/></svg>WhatsApp</span></div>
+    <div class="toolbar"><svg data-i="back"></svg><svg data-i="fwd"></svg><svg data-i="reload"></svg><span class="omni">web.whatsapp.com</span></div>
+    <div class="abs page wa">
+      <div class="abs rail"></div>
+      <div class="abs list"><b style="display:block;padding:16px 14px 10px;font-size:20px;color:#1b8755">Chats</b>
+        <div class="person on"><span class="face" style="background:#e0885a">S</span><div><b>Sam</b><br><span style="color:#667781">You have to see this…</span></div></div>
+        <div class="person"><span class="face" style="background:#5a8fe0">F</span><div><b>Family</b><br><span style="color:#667781">Dinner on Sunday?</span></div></div>
+        <div class="person"><span class="face" style="background:#8a6fc9">B</span><div><b>Book club</b><br><span style="color:#667781">Chapter 4 next week</span></div></div>
+      </div>
+      <div class="abs chat">
+        <div style="height:54px;background:#f0f2f5;padding:7px 14px;display:flex;gap:12px;align-items:center"><span class="face" style="background:#e0885a;width:38px;height:38px">S</span><b style="font-size:15px">Sam</b></div>
+        <div class="abs bubble" style="left:24px;top:76px">Hey! Are you free later?</div>
+        <div class="abs bubble" style="left:24px;top:122px;width:250px">You have to see this sunset 🌅<br><a id="w-link">youtu.be/sunset-hills</a></div>
+      </div>
+    </div>
+  </section>
+  <section class="abs player" id="w-player" style="right:44px;top:316px">
+    <div class="bar"><svg viewBox="0 0 24 24"><rect x="0" y="3.500" width="24" height="17" rx="5" fill="#f00"/><path d="M9.600 8.500 15.800 12l-6.200 3.500z" fill="#fff"/></svg><span style="flex:1">Sunset over the hills</span><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></div>
+    <div class="abs scene"><div class="abs hill" id="sun" style="width:58px;height:58px;background:#fff0c4;left:170px"></div><div class="abs hill" id="h1" style="width:420px;height:190px;background:#7a4a5e;left:-60px;top:140px"></div><div class="abs hill" id="h2" style="width:460px;height:210px;background:#46324f;left:130px;top:160px"></div><div class="abs hill" id="h3" style="width:560px;height:200px;background:#241f38;left:-90px;top:186px"></div><div class="abs" id="prog" style="left:0;bottom:0;height:4px;background:#f00"></div></div>
+  </section>
+
+  <div class="abs" id="ring"></div>
+  <svg class="abs" id="cursor" viewBox="0 0 22 26"><path d="M2 1.500v19l4.900-4.500 3.300 7.700 3.600-1.500-3.300-7.600h6.600z" fill="#111" stroke="#fff" stroke-width="1.600" stroke-linejoin="round"/></svg>
+  <div class="abs" id="caption"><span id="num"></span><span id="text"></span><span id="dots"></span></div>
+
+<script>
+  const ICONS = {
+    back: '<path d="M14 5l-7 7 7 7M7 12h13"/>', fwd: '<path d="M10 5l7 7-7 7M17 12H4"/>', reload: '<path d="M19 12a7 7 0 1 1-2-5M19 3v5h-5"/>',
+    puzzle: '<path d="M4 8h4a2 2 0 1 1 4 0h5v5a2 2 0 1 1 0 4v4H4z" fill="#0b57d0" stroke="none"/>',
+    folder: '<path d="M2 6a2 2 0 0 1 2-2h5l2 2.500h9a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#54aeff" stroke="none"/>',
+    doc: '<path d="M6 3h8l5 5v13H6zM14 3v5h5" stroke="#59636e"/>', zip: '<path d="M5 3h9l5 5v13H5zM10 4v2M10 8v2M10 12v4"/>', desktop: '<path d="M3 4h18v12H3zM8 20h8"/>',
+  };
+  for (const el of document.querySelectorAll("svg[data-i]")) {
+    el.setAttribute("viewBox", "0 0 24 24");
+    for (const [k, v] of Object.entries({ fill: "none", stroke: "currentColor", "stroke-width": 2 })) el.setAttribute(k, v);
+    el.innerHTML = ICONS[el.dataset.i];
+  }
+  const $ = (id) => document.getElementById(id);
+  const VERSION = new URLSearchParams(location.search).get("v") || "";
+  $("version").textContent = VERSION;
+
+  const STEPS = [
+    [0, "On GitHub, click <b>Code</b>, then <b>Download ZIP</b>"],
+    [5, "Double-click the ZIP to <b>unzip</b> it"],
+    [8.600, "In Chrome, open <b>chrome://extensions</b>"],
+    [12.200, "Turn on <b>Developer mode</b>"],
+    [14.800, "Click <b>Load unpacked</b> and select the folder"],
+    [21.600, "Open WhatsApp Web and <b>click a video link</b>"],
+  ];
+  const DURATION = 28;
+
+  // Pointer: at each time, over the middle of an element (or at a point). "!" marks a click.
+  const PATH = [
+    [0, [700, 480]], [1.300, "gh-code", "!"], [2, "gh-code"], [3.300, "gh-zip", "!"], [4.900, "gh-zip"],
+    [5, [600, 470]], [6.200, "f-zip", "!"], [6.450, "f-zip", "!"], [8.500, "f-zip"],
+    [8.600, [600, 400]], [9.400, "c-omni", "!"], [12.200, "c-omni"],
+    [13.100, "c-dev", "!"], [14.700, "c-dev"],
+    [15.600, "c-load", "!"], [16.300, "c-load"], [17.300, "p-dir", "!"], [17.900, "p-dir"], [18.800, "p-select", "!"], [21.500, [560, 520]],
+    [21.600, [620, 480]], [22.900, "w-link", "!"], [23.400, "w-link"], [24.600, [470, 540]], [28, [470, 540]],
+  ];
+  const between = (t, a, b) => t >= a && t < b;
+  const ramp = (t, a, len) => { const x = Math.min(1, Math.max(0, (t - a) / len)); return x * x * (3 - 2 * x); };
+  function pointOf(target) {
+    if (Array.isArray(target)) return target;
+    const r = $(target).getBoundingClientRect();
+    return target === "c-omni" ? [r.left + 170, r.top + 15] : [r.left + r.width / 2, r.top + r.height / 2];
+  }
+
+  function render(t) {
+    const step = STEPS.findLastIndex(([at]) => t >= at);
+    $("num").textContent = step + 1;
+    $("text").innerHTML = STEPS[step][1];
+    $("dots").innerHTML = STEPS.map((_, i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("");
+
+    $("s-github").hidden = !between(t, 0, 5);
+    $("gh-menu").hidden = t < 1.400;
+    $("gh-zip").classList.toggle("hot", t > 2.900);
+
+    $("s-finder").hidden = !between(t, 5, 8.600);
+    $("f-zip").classList.toggle("sel", between(t, 6.200, 7));
+    $("f-dir").style.opacity = ramp(t, 6.900, .300);
+    $("f-dir").classList.toggle("sel", t > 7.200);
+
+    $("s-chrome").hidden = !between(t, 8.600, 21.600);
+    const typed = "chrome://extensions".slice(0, Math.max(0, Math.floor((t - 9.600) * 13)));
+    $("c-omni").textContent = t < 9.400 ? "Search Google or type a URL" : typed + (t < 11.400 ? "|" : "");
+    $("c-omni").style.color = t < 9.400 ? "#5f6368" : "";
+    $("c-omni").classList.toggle("focus", between(t, 9.400, 11.400));
+    $("c-page").style.visibility = t < 11.400 ? "hidden" : "";
+    $("c-tab").textContent = t < 11.400 ? "New Tab" : "Extensions";
+    $("c-dev").classList.toggle("on", t >= 13.150);
+    $("c-drawer").style.visibility = t >= 13.200 ? "" : "hidden";
+    $("c-drawer").style.opacity = ramp(t, 13.200, .300);
+    $("c-load").classList.toggle("hot", between(t, 15.300, 16));
+    const installed = t >= 19;
+    $("c-list").hidden = !installed;
+    $("c-list").style.opacity = ramp(t, 19, .400);
+    $("c-empty").hidden = installed;
+
+    const picking = between(t, 15.800, 18.950);
+    $("s-picker").hidden = !picking;
+    $("c-dim").hidden = !picking;
+    $("p-dir").classList.toggle("sel", t >= 17.300);
+    $("p-select").classList.toggle("off", t < 17.300);
+
+    $("s-whatsapp").hidden = t < 21.600;
+    $("w-player").hidden = t < 23.050;
+    $("w-player").style.opacity = ramp(t, 23.050, .250);
+    const play = Math.max(0, t - 23.300);
+    $("sun").style.top = 44 + play * 11 + "px";
+    $("h1").style.marginLeft = -play * 3 + "px";
+    $("h2").style.marginLeft = -play * 6 + "px";
+    $("prog").style.width = 8 + play * 9 + "px";
+
+    let i = PATH.findLastIndex(([at]) => t >= at);
+    const [a, from] = PATH[i];
+    const [b, to] = PATH[Math.min(i + 1, PATH.length - 1)];
+    const k = b > a ? ramp(t, a, b - a) : 0;
+    const [x0, y0] = pointOf(from), [x1, y1] = pointOf(to);
+    $("cursor").style.left = x0 + (x1 - x0) * k + "px";
+    $("cursor").style.top = y0 + (y1 - y0) * k + "px";
+
+    const click = PATH.findLast(([at, , mark]) => mark && t >= at && t < at + .400);
+    $("ring").hidden = !click;
+    if (click) {
+      const p = (t - click[0]) / .400;
+      const [x, y] = pointOf(click[1]);
+      Object.assign($("ring").style, { left: x + "px", top: y + "px", transform: `scale(${.500 + p * .700})`, opacity: 1 - p });
+    }
+  }
+
+  if (!navigator.webdriver) {
+    const start = performance.now();
+    (function loop(now) {
+      render(((now - start) / 1000) % DURATION);
+      requestAnimationFrame(loop);
+    })(start);
+  }
+</script>
+</body>
+</html>

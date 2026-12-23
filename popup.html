@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Link Player</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <!-- History view -->
+  <section id="view-history" class="view">
+    <header class="top">
+      <img class="app-icon" src="icons/48.png" alt="">
+      <h1>Link Player</h1>
+      <button class="icon-btn" id="open-settings" type="button" title="Settings" aria-label="Settings"></button>
+      <label class="switch-label" for="enabled">Pop-up</label>
+      <label class="switch" title="Play videos in the pop-up player">
+        <input type="checkbox" role="switch" id="enabled" aria-label="Pop-up player">
+        <span class="track" aria-hidden="true"></span>
+      </label>
+    </header>
+
+    <p class="banner" id="off-banner" hidden>Pop-up player is off. Links open in new tabs.</p>
+
+    <div class="tools">
+      <div class="search">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input type="search" id="search" placeholder="Search links, titles, chats" aria-label="Search history" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="segmented" role="tablist" aria-label="Filter">
+        <button role="tab" type="button" data-filter="all" aria-selected="true">All <span class="count"></span></button>
+        <button role="tab" type="button" data-filter="videos" aria-selected="false">Videos <span class="count"></span></button>
+        <button role="tab" type="button" data-filter="links" aria-selected="false">Other links <span class="count"></span></button>
+      </div>
+    </div>
+
+    <div class="list" id="list" role="list" aria-label="Link history"></div>
+
+    <div class="empty" id="empty" hidden>
+      <span class="empty-icon" aria-hidden="true"></span>
+      <p class="empty-title"></p>
+      <p class="empty-text"></p>
+    </div>
+
+    <footer class="bottom">
+      <span id="total" class="muted"></span>
+      <span class="bottom-actions" id="bottom-actions">
+        <button class="text-btn" id="export" type="button">Export CSV</button>
+        <button class="text-btn danger" id="clear" type="button">Clear all</button>
+      </span>
+      <span class="confirm" id="confirm" hidden>
+        <span id="confirm-text"></span>
+        <button class="text-btn" id="confirm-no" type="button">Cancel</button>
+        <button class="pill-btn danger" id="confirm-yes" type="button">Clear</button>
+      </span>
+    </footer>
+  </section>
+
+  <!-- Settings view -->
+  <section id="view-settings" class="view" hidden>
+    <header class="top">
+      <button class="icon-btn" id="close-settings" type="button" title="Back" aria-label="Back to history"></button>
+      <h1>Settings</h1>
+    </header>
+
+    <div class="settings">
+      <h2>Play in the pop-up</h2>
+      <p class="hint">Links from sites you switch off open in a new tab.</p>
+      <ul class="rows" id="site-rows"></ul>
+
+      <h2>Windows</h2>
+      <ul class="rows">
+        <li class="row">
+          <span class="row-text">
+            <span class="row-title">Multiple pop-ups</span>
+            <span class="row-sub">Each video opens in its own pop-up. Starting one pauses the others.</span>
+          </span>
+          <label class="switch">
+            <input type="checkbox" role="switch" id="multiple" aria-label="Open each video in its own pop-up">
+            <span class="track" aria-hidden="true"></span>
+          </label>
+        </li>
+      </ul>
+
+      <h2>History</h2>
+      <ul class="rows">
+        <li class="row">
+          <span class="row-text">
+            <span class="row-title">Save links I open</span>
+            <span class="row-sub">Kept only on this computer, up to 500 links.</span>
+          </span>
+          <label class="switch">
+            <input type="checkbox" role="switch" id="keep-history" aria-label="Save links I open">
+            <span class="track" aria-hidden="true"></span>
+          </label>
+        </li>
+      </ul>
+
+      <h2>Tips</h2>
+      <ul class="tips">
+        <li>Drag the video or its title bar to move the player. Drag any edge or corner to resize it.</li>
+        <li>Double-click the title bar to enlarge the player, and again to restore it.</li>
+        <li><kbd>Esc</kbd> closes the front player. <kbd>Shift</kbd>+<kbd>Esc</kbd>, or <kbd>Shift</kbd>-click on ✕, closes them all.</li>
+        <li><kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click a link to open it in a tab instead.</li>
+      </ul>
+    </div>
+    <footer class="bottom"><span class="muted" id="version"></span></footer>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button class="text-btn" id="toast-undo" type="button" hidden>Undo</button>
+  </div>
+
+  <script src="embeds.js"></script>
+  <script src="icons.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

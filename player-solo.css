@@ -1,0 +1,59 @@
+/* player-solo.js marks the post's video and the elements around it. Only the video shows, and
+   it fills the pop-up. Until the video is there, only a spinner shows. */
+html[data-wlp-wait] body {
+  opacity: 0 !important;
+}
+html[data-wlp-wait]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, .15);
+  border-top-color: rgba(255, 255, 255, .8);
+  animation: wlp-spin .8s linear infinite;
+}
+@keyframes wlp-spin { to { transform: rotate(360deg); } }
+
+html[data-wlp-wait], html[data-wlp-solo], html[data-wlp-solo] body {
+  background: #000 !important;
+  overflow: hidden !important;
+}
+html[data-wlp-solo] body *:not([data-wlp-video]) {
+  visibility: hidden !important;
+}
+/* Any of these on a parent would pin the video to that parent instead of the window. */
+html[data-wlp-solo] [data-wlp-around] {
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  perspective: none !important;
+  contain: none !important;
+  container-type: normal !important;
+  will-change: auto !important;
+  clip-path: none !important;
+  mask: none !important;
+  opacity: 1 !important;
+}
+html[data-wlp-solo] [data-wlp-video] {
+  visibility: visible !important;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  transform: none !important;
+  opacity: 1 !important;
+  object-fit: contain !important;
+  background: #000 !important;
+  z-index: 2147483647 !important;
+}
+
+/* Chrome's video controls show only while the pointer is over the player (player-hover.js). */
+html[data-wlp-solo][data-wlp-plain] [data-wlp-video]::-webkit-media-controls {
+  display: none !important;
+}

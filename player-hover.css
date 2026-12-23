@@ -1,0 +1,46 @@
+/* YouTube. While player-hover.js marks the page plain, only the video, its captions, the loading
+   spinner, ads and error messages show. The second group is YouTube's older player layout. */
+html[data-wlp-plain] :is(
+  #player-controls, #bottom-sheet-wrapper, .ytp-player-content,
+
+  .ytp-chrome-top, .ytp-chrome-bottom, .ytp-gradient-top, .ytp-gradient-bottom,
+  .ytp-pause-overlay, .ytp-watermark, .ytp-bezel, .ytp-bezel-text-wrapper, .ytp-tooltip,
+  .ytp-settings-menu, .ytp-ce-element, .ytp-cards-button, .ytp-cards-teaser,
+  .ytp-impression-link, .ytp-endscreen-content
+) {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+/* Facebook. Its class names are generated, so these go by structure: the layers are siblings
+   of the video: one holds the progress slider, one the title. */
+html[data-wlp-plain] div:has(> video) > :is(
+  div:has([role="slider"], a[href*="ref=embed_video"]),
+  ._9092 /* Share button: nothing but its class to go by */
+) {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+/* Facebook's dark layer of recommended videos, shown on pause and at the end. The picture and
+   the control bar stay. */
+html[data-wlp] div:has(a[href*="/watch/"][href*="ref=external"]):not(:has(video, [role="slider"])) {
+  display: none !important;
+}
+
+/* Facebook's cover picture. Without it, the video ends on its last frame. */
+html[data-wlp] div:has(> video) > div:has(> img:only-child) {
+  display: none !important;
+}
+
+/* In a small pop-up, shrink the sites' own controls so they don't cover each other. */
+@media (max-width: 300px) {
+  html[data-wlp] :is(#player-controls, div:has(> video) > :is(div:has([role="slider"], a[href*="ref=embed_video"]), ._9092)) {
+    zoom: .7;
+  }
+}
+@media (max-width: 200px) {
+  html[data-wlp] :is(#player-controls, div:has(> video) > :is(div:has([role="slider"], a[href*="ref=embed_video"]), ._9092)) {
+    zoom: .45;
+  }
+}

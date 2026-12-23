@@ -1,0 +1,257 @@
+// Background service worker. It is the only writer of link history (so two WhatsApp tabs
+// can't overwrite each other's entries), looks up video titles, follows Facebook short
+// links to the video they point at, attaches the player to WhatsApp tabs already open, and
+// lets embedded players start by themselves.
+importScripts("embeds.js");
+
+const { toEmbed, readSettings, youtubeWatchUrl } = globalThis.__wlp;
+const HISTORY_LIMIT = 500;
+const WHATSAPP = "https://web.whatsapp.com/*";
+
+// ---------- attaching to open WhatsApp tabs ----------
+
+// Chrome adds content scripts only when a page loads. A WhatsApp tab that was already open
+// when the extension was installed, updated or switched back on would have none (or a dead
+// copy) until reloaded, so attach to any tab where no live copy answers.
+async function attachToOpenTabs() {
+  const tabs = await chrome.tabs.query({ url: WHATSAPP, discarded: false });
+  await Promise.all(tabs.map((tab) => attachToTab(tab.id).catch(() => {})));
+}
+
+async function attachToTab(tabId) {
+  const alive = await chrome.tabs.sendMessage(tabId, { type: "ping" }).catch(() => false);
+  if (alive) return;
+  const scripts = chrome.runtime.getManifest().content_scripts.filter((s) => s.matches.includes(WHATSAPP));
+  for (const { js, world } of scripts) {
+    await chrome.scripting.executeScript({ target: { tabId }, files: js, world: world || "ISOLATED" });
+  }
+}
+
+// Runs every time this worker starts, which includes every install, update and restart.
+const attached = attachToOpenTabs().catch(() => {});
+
+// ---------- embed headers ----------
+
+// Response headers dropped from embeds, only when this extension's player page is what loads
+// them. The iframe's `allow` list in player.js still decides which features they get.
+const DROPPED_HEADERS = [
+  // These switch autoplay off for themselves.
+  { header: "permissions-policy", sites: ["www.facebook.com", "www.instagram.com", "www.threads.com"] },
+  // Lets every site embed it ("frame-ancestors *"), but to Chrome "*" leaves out extension pages.
+  { header: "content-security-policy", sites: ["www.snapchat.com"] },
+];
+
+chrome.declarativeNetRequest.updateDynamicRules({
+  removeRuleIds: DROPPED_HEADERS.map((_, i) => i + 1),
+  addRules: DROPPED_HEADERS.map(({ header, sites }, i) => ({
+    id: i + 1,
+    condition: {
+      requestDomains: sites,
+      resourceTypes: ["sub_frame"],
+      initiatorDomains: [chrome.runtime.id],
+    },
+    action: { type: "modifyHeaders", responseHeaders: [{ header, operation: "remove" }] },
+  })),
+}).catch((error) => console.error("Embed header rules not set:", error));
+
+// ---------- history ----------
+
+// Every history change runs in order, each reading the latest stored list.
+let historyQueue = Promise.resolve();
+function updateHistory(change) {
+  historyQueue = historyQueue
+    .then(async () => {
+      const { history = [] } = await chrome.storage.local.get("history");
+      const next = change(history);
+      if (next) await chrome.storage.local.set({ history: next.slice(0, HISTORY_LIMIT) });
+    })
+    .catch(() => {});
+  return historyQueue;
+}
+
+async function logEntry(entry) {
+  const settings = readSettings(await chrome.storage.local.get(["settings", "enabled"]));
+  if (!settings.keepHistory) return;
+  await updateHistory((h) => [entry, ...h]);
+  const meta = await getMeta(entry.url);
+  if (meta) updateHistory((h) => h.map((e) => (e.id === entry.id ? { ...e, ...meta } : e)));
+}
+
+// A post that turned out to have no playable video: open it normally, and list it as a link.
+async function openWithoutVideo(url, sender) {
+  if (!/^https?:/.test(url)) return;
+  await chrome.tabs.create({
+    url,
+    ...(sender.tab && { windowId: sender.tab.windowId, index: sender.tab.index + 1, openerTabId: sender.tab.id }),
+  });
+  await updateHistory((h) => h.map((e) => (e.url === url ? { ...e, played: false, video: false } : e)));
+}
+
+// ---------- titles ----------
+
+const metaCache = new Map(); // url -> Promise<{ title, author } | null>
+
+const LOOKUP_MS = 10000;
+
+async function getJson(url) {
+  const res = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(LOOKUP_MS) });
+  return res.ok ? res.json() : null;
+}
+
+// A page's <head>, which has its title and address tags. The rest can be megabytes and take
+// seconds, so it isn't downloaded.
+async function getHead(url, credentials) {
+  const res = await fetch(url, { credentials, signal: AbortSignal.timeout(LOOKUP_MS) });
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let html = "";
+  while (!html.includes("</head>")) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    html += value;
+  }
+  reader.cancel().catch(() => {});
+  return { url: res.url, html };
+}
+
+// og:title is `Name on Instagram: "caption"`, `Name (@user) on Threads` or `Name on Snapchat`.
+// Threads puts the post's text in og:description.
+function describePost(html) {
+  const [, author, site, caption] =
+    (readTag(html, "property", "og:title") || "").match(/^(.+?) on (Instagram|Threads|Snapchat)(?::\s*([\s\S]*))?$/) || [];
+  if (!author) return null;
+  const text = site === "Threads" ? readTag(html, "property", "og:description") : caption;
+  const title = (text || "").replace(/^["“\s]+|["”\s]+$/g, "").replace(/\s+/g, " ");
+  return { title: title || `${author} on ${site}`, author_name: title ? author : null };
+}
+
+// X's oEmbed has the post's text only as HTML.
+function postText(html) {
+  const p = (html || "").match(/<p[^>]*>([\s\S]*?)<\/p>/);
+  if (!p) return null;
+  const text = decodeEntities(p[1].replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, ""));
+  return text.replace(/(https?:\/\/t\.co\/|pic\.twitter\.com\/)\S+/g, "").replace(/\s+/g, " ").trim();
+}
+
+// Facebook titles look like "2.8M views · 1.3K reactions | Real title | Facebook".
+const cleanFacebookTitle = (t) => {
+  t = (t || "").replace(/\s*\|\s*Facebook\s*$/i, "").trim();
+  const parts = t.split(" | ");
+  if (parts.length > 1 && /\b(views?|reactions?|comments?|shares?|plays?)\b/i.test(parts[0])) {
+    t = parts.slice(1).join(" | ").trim();
+  }
+  return t && !/^(facebook|log in|log into facebook)/i.test(t) ? t : null;
+};
+
+function readTag(html, attr, name) {
+  const tag = html.match(new RegExp(`<meta[^>]+${attr}="${name}"[^>]*>`, "i"));
+  const content = tag && tag[0].match(/content="([^"]*)"/i);
+  return content ? decodeEntities(content[1]) : null;
+}
+
+function decodeEntities(s) {
+  return s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+async function fetchMeta(url) {
+  let embed = toEmbed(url);
+  if (embed?.needsResolve) {
+    const finalUrl = await resolveShortLink(url);
+    embed = finalUrl ? toEmbed(finalUrl) : null;
+    url = finalUrl || url;
+  }
+  if (!embed) return null;
+  const enc = encodeURIComponent;
+  let data = null;
+  if (embed.provider === "YouTube") {
+    data = await getJson(`https://www.youtube.com/oembed?format=json&url=${enc(youtubeWatchUrl(embed))}`);
+  } else if (embed.provider === "Vimeo") {
+    data = await getJson(`https://vimeo.com/api/oembed.json?url=${enc(url)}`);
+  } else if (embed.provider === "Loom") {
+    data = await getJson(`https://www.loom.com/v1/oembed?url=${enc(url)}`);
+  } else if (embed.provider === "X") {
+    const post = await getJson(`https://publish.x.com/oembed?omit_script=1&url=${enc(url)}`);
+    data = post && { title: postText(post.html) || `Post by ${post.author_name}`, author_name: post.author_name };
+  } else if (embed.provider !== "Facebook") {
+    // Instagram, Threads and Snapchat describe the post in the page's own tags.
+    data = describePost((await getHead(url, "omit")).html);
+  } else {
+    // Facebook's oEmbed needs an app token; the page's own tags carry the title.
+    const { html } = await getHead(url, "include");
+    data = { title: cleanFacebookTitle(readTag(html, "property", "og:title")) };
+  }
+  if (!data?.title) return null;
+  return { title: String(data.title).slice(0, 300), author: data.author_name || null };
+}
+
+// The history remembers titles across restarts of this worker, which Chrome stops when idle.
+async function findMeta(url) {
+  const { history = [] } = await chrome.storage.local.get("history");
+  const known = history.find((e) => e.url === url && e.title);
+  return known ? { title: known.title, author: known.author } : fetchMeta(url);
+}
+
+function getMeta(url) {
+  if (!metaCache.has(url)) {
+    const lookup = findMeta(url).catch(() => null);
+    metaCache.set(url, lookup);
+    lookup.then((meta) => meta || metaCache.delete(url)); // try again next time
+    if (metaCache.size > 200) metaCache.delete(metaCache.keys().next().value);
+  }
+  return metaCache.get(url);
+}
+
+// ---------- short links ----------
+
+const SHORT_HOSTS = /^(fb\.watch|(www\.|m\.|web\.)?facebook\.com|(www\.)?instagram\.com|(www\.)?snapchat\.com)$/;
+
+// fb.watch/…, facebook.com/share/…, instagram.com/share/… and snapchat.com/t/… only redirect.
+// Follow them (with your login on that site, so friends-only links resolve too) and find a
+// playable video URL.
+async function resolveShortLink(url) {
+  if (!SHORT_HOSTS.test(new URL(url).hostname)) return null;
+  const { url: finalUrl, html } = await getHead(url, "include");
+
+  const candidates = [finalUrl];
+  const next = new URL(finalUrl).searchParams.get("next"); // login wall keeps the target here
+  if (next) candidates.push(next);
+  for (const m of html.matchAll(/<(?:link|meta)[^>]+(?:rel="canonical"|property="og:url")[^>]*>/g)) {
+    const href = m[0].match(/(?:href|content)="([^"]+)"/);
+    if (href) candidates.push(href[1].replace(/&amp;/g, "&"));
+  }
+  return candidates.find((c) => {
+    const e = toEmbed(c);
+    return e && !e.needsResolve;
+  }) || null;
+}
+
+// ---------- messages ----------
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "attach") {
+    attached.then(attachToOpenTabs).then(() => reply(true), () => reply(false));
+    return true;
+  }
+  if (msg?.type === "zoom" && sender.tab) {
+    chrome.tabs.getZoom(sender.tab.id).then(reply, () => reply(1));
+    return true;
+  }
+  if (!msg || typeof msg.url !== "string") return;
+  if (msg.type === "log" && msg.entry) {
+    logEntry({ ...msg.entry, url: msg.url });
+    return;
+  }
+  if (msg.type === "no-video") {
+    openWithoutVideo(msg.url, sender).catch(() => {});
+    return;
+  }
+  const job = msg.type === "resolve" ? resolveShortLink(msg.url)
+    : msg.type === "meta" ? getMeta(msg.url)
+    : null;
+  if (!job) return;
+  job.then(reply, () => reply(null));
+  return true; // reply comes later
+});
