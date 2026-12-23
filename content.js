@@ -633,31 +633,28 @@
       bar.addEventListener("pointercancel", up);
     });
 
-    // Drag by the video itself. player-drag.js reports where the pointer is on the screen.
-    let videoDrag = null; // { left, top, startX, startY, time } of the drag in progress
-    function onVideoDrag({ phase, startX, startY, x, y, time }) {
+    // Drag by the video itself. player-drag.js reports how far the pointer has gone.
+    let videoDrag = null; // { left, top, page } where the drag began; for `page` see onPageDragMove
+    function onVideoDrag({ phase, x, y, dx, dy }) {
       if (phase === "start") {
-        videoDrag = { left: rect.left, top: rect.top, startX, startY, time: 0 };
+        videoDrag = { left: rect.left, top: rect.top, page: null };
         win.classList.add("moving");
       }
-      if (!videoDrag) return;
-      dragVideoTo(x, y, time);
+      if (!videoDrag || ![x, y, dx, dy].every(Number.isFinite)) return;
+      videoDrag.page = null;
+      moveTo({ width: rect.width, left: videoDrag.left + x + dx / pageZoom, top: videoDrag.top + y + dy / pageZoom });
       if (phase !== "end") return;
       videoDrag = null;
       win.classList.remove("moving");
       save();
     }
-    function dragVideoTo(x, y, time) {
-      if (!Number.isFinite(x) || !Number.isFinite(y) || !(time >= videoDrag.time)) return;
-      videoDrag.time = time;
-      moveTo({
-        width: rect.width,
-        left: videoDrag.left + (x - videoDrag.startX) / pageZoom,
-        top: videoDrag.top + (y - videoDrag.startY) / pageZoom,
-      });
-    }
+    // A fast pointer can leave the player and come to this page for a moment. Follow it from
+    // there. The player's next report covers this stretch too, so it replaces what is done here.
     function onPageDragMove(e) {
-      if (e.buttons) return dragVideoTo(e.screenX, e.screenY, performance.timeOrigin + e.timeStamp);
+      if (e.buttons) {
+        const from = (videoDrag.page ??= { x: e.clientX, y: e.clientY, left: rect.left, top: rect.top });
+        return moveTo({ width: rect.width, left: from.left + e.clientX - from.x, top: from.top + e.clientY - from.y });
+      }
       // Moving the window makes Chrome send this page moves with no button in them, although one
       // is down. Only a real move with the button up means the release was missed.
       if (e.movementX || e.movementY) popup.send("wlp:drag-over");

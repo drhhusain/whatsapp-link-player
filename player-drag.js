@@ -9,20 +9,19 @@
   const DRAG_FROM_PX = 5;
   const SLIDERS = '[role="slider"], input[type="range"]';
 
-  let press = null; // { id, target, x, y } from pointerdown to pointerup
+  // How far the pointer has gone, in two parts. Until the drag starts the window stands still, so
+  // the pointer's position in this page is exact (x, y in page pixels). From then on this page
+  // moves along with the drag, so it's the sum of every event's movementX/Y (dx, dy in screen
+  // pixels). screenX would be simpler, but Brave replaces it with clientX to prevent
+  // fingerprinting, and the window would jump back and forth.
+  let press = null; // { id, target, fromX, fromY, x, y, dx, dy } from pointerdown to pointerup
   let dragging = false;
 
-  // Straight to WhatsApp's page, past this extension's player page, to save time. Positions are
-  // on the screen, because this page moves along with the drag. `time` lets content.js drop a
-  // report that arrives late.
-  const report = (phase, e) =>
-    window.top.postMessage(
-      {
-        type: "wlp:drag", phase, startX: press.x, startY: press.y,
-        ...(e && { x: e.screenX, y: e.screenY, time: performance.timeOrigin + e.timeStamp }),
-      },
-      "https://web.whatsapp.com"
-    );
+  // Straight to WhatsApp's page, past this extension's player page, to save time.
+  const report = (phase) => {
+    const { x, y, dx, dy } = press;
+    window.top.postMessage({ type: "wlp:drag", phase, x, y, dx, dy }, "https://web.whatsapp.com");
+  };
 
   function onSlider(e) {
     if (e.composedPath().some((el) => el instanceof Element && el.matches(SLIDERS))) return true;
@@ -39,30 +38,35 @@
 
   window.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !e.isPrimary || document.fullscreenElement || onSlider(e)) return;
-    press = { id: e.pointerId, target: e.composedPath()[0], x: e.screenX, y: e.screenY };
+    press = { id: e.pointerId, target: e.composedPath()[0], fromX: e.clientX, fromY: e.clientY, x: 0, y: 0, dx: 0, dy: 0 };
   }, true);
 
   function onMove(e) {
     if (!press || e.pointerId !== press.id) return;
     if (!e.buttons) return finish(); // the release happened where this page couldn't see it
-    if (!dragging) {
-      if (Math.hypot(e.screenX - press.x, e.screenY - press.y) < DRAG_FROM_PX) return;
+    if (dragging) {
+      press.dx += e.movementX;
+      press.dy += e.movementY;
+    } else {
+      press.x = e.clientX - press.fromX;
+      press.y = e.clientY - press.fromY;
+      if (Math.hypot(press.x, press.y) < DRAG_FROM_PX) return;
       dragging = true;
-      report("start", e);
+      report("start");
       // Vimeo plays at double speed while the video is held down. This isn't a hold.
       press.target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, composed: true }));
     }
-    report("move", e);
+    report("move");
   }
   // Raw updates come as the mouse sends them. pointermove waits for this page's next frame, and
-  // the pop-up would then move a frame late, unevenly.
-  window.addEventListener("pointerrawupdate", onMove, true);
-  window.addEventListener("pointermove", onMove, true);
+  // the pop-up would then move a frame late, unevenly. Only one of them: both carry the same
+  // movement.
+  window.addEventListener("onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove", onMove, true);
 
-  function finish(e) {
+  function finish() {
     if (!press) return;
     if (dragging) {
-      report("end", e?.type === "pointerup" ? e : null);
+      report("end");
       // The browser sends a click after the release. It would pause the video.
       const swallow = (click) => {
         click.preventDefault();
