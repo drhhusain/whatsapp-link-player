@@ -22,7 +22,17 @@ You need Chrome on a computer. It takes about a minute.
    ```
 
 4. **Turn on Developer mode** with the switch at the top right.
-5. **Click Load unpacked** and select the unzipped folder, the one with `manifest.json` in it.
+5. **Click Load unpacked** and select the folder that has `manifest.json` directly inside it.
+
+   > **On Windows**, unzipping usually makes a folder inside a folder with the same name. Select the **inner** one:
+   >
+   > ```text
+   > whatsapp-link-player-main        ← not this one
+   > └── whatsapp-link-player-main    ← select this one
+   >     ├── manifest.json
+   >     └── …
+   > ```
+
 6. **Try it:** open [WhatsApp Web](https://web.whatsapp.com) and click a video link in a chat.
 
 To see your link history and the settings, click the puzzle icon in Chrome's toolbar, then **Link Player**. Click the pin next to it to keep it in the toolbar.
@@ -37,7 +47,7 @@ Download the ZIP again and replace the files in your folder. Then click the relo
 
 | Problem | Fix |
 | --- | --- |
-| "Manifest file is missing or unreadable" | You selected the wrong folder. Pick the one that directly contains `manifest.json`; unzipping sometimes puts it one folder deeper. |
+| "Manifest file is missing or unreadable" | You selected the outer folder. Click **Retry** or **Load unpacked**, open `whatsapp-link-player-main`, and select the `whatsapp-link-player-main` folder inside it. |
 | The extension vanished or stopped loading | The folder was moved or deleted. Put it back, or click **Load unpacked** again. |
 | Links still open in a tab | Click the toolbar icon and check that **Pop-up** is on, and that the site is on in Settings. |
 | A video says it's unavailable | Its owner may not allow embedding, or it needs you to be signed in. Click ↗ to open it on its own site. |
