@@ -17,11 +17,11 @@
     document.body.appendChild(frame);
     // Relay between content.js and the player's scripts (player-*.js).
     const FROM_PLAYER = [
-      "wlp:ready", "wlp:playing", "wlp:press", "wlp:escape", "wlp:hover", "wlp:shape", "wlp:no-video",
+      "wlp:ready", "wlp:playing", "wlp:press", "wlp:escape", "wlp:hover", "wlp:surface", "wlp:shape", "wlp:no-video",
     ];
-    const TO_PLAYER = ["wlp:pause", "wlp:play", "wlp:pointer-outside", "wlp:drag-over"];
+    const TO_PLAYER = ["wlp:pause", "wlp:play", "wlp:pointer-outside", "wlp:point", "wlp:click"];
     window.addEventListener("message", (e) => {
-      if (e.source === window.parent && TO_PLAYER.includes(e.data)) {
+      if (e.source === window.parent && TO_PLAYER.includes(e.data?.type ?? e.data)) {
         frame.contentWindow.postMessage(e.data, "*"); // "*": see content.js
       } else if (e.source === frame.contentWindow && FROM_PLAYER.includes(e.data?.type)) {
         window.parent.postMessage(e.data, "https://web.whatsapp.com");

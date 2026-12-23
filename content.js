@@ -161,9 +161,9 @@
     /* Once the video is up, the title bar shows only while you're over the window. Without
        it, the picture alone is the window. */
     @media (hover: hover) {
-      .win.playing:not(:hover, .hovered, :has(.btn:focus-visible), .dragging, .moving, .resizing) { box-shadow: none; }
-      .win.playing:not(:hover, .hovered, :has(.btn:focus-visible), .dragging, .moving, .resizing) .bar { opacity: 0; }
-      .win.playing:not(:hover, .hovered, :has(.btn:focus-visible), .dragging, .moving, .resizing) .stage { border-radius: 12px; box-shadow: var(--shadow); }
+      .win.playing:not(:hover, .hovered, :has(.btn:focus-visible), .dragging, .resizing) { box-shadow: none; }
+      .win.playing:not(:hover, .hovered, :has(.btn:focus-visible), .dragging, .resizing) .bar { opacity: 0; }
+      .win.playing:not(:hover, .hovered, :has(.btn:focus-visible), .dragging, .resizing) .stage { border-radius: 12px; box-shadow: var(--shadow); }
     }
     .logo { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
     .logo svg { width: 18px; height: 18px; display: block; }
@@ -195,6 +195,10 @@
     .stage { position: relative; flex: 1; min-height: 0; background: #000; overflow: hidden; border-radius: 0 0 12px 12px; }
     iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; border: 0; display: block; }
     .win.dragging iframe, .win.resizing iframe { pointer-events: none; }
+
+    .surface { position: absolute; inset: 0; touch-action: none; }
+    .surface.open { pointer-events: none; }
+    .win.dragging .surface { cursor: grabbing; }
 
     .spinner {
       position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px;
@@ -348,32 +352,17 @@
   // The page gets no pointer events while the pointer is over a video's frame, so any move here
   // means it is outside. player-hover.js then hides the site's controls.
   window.addEventListener("pointermove", (e) => {
-    for (const popup of popups) {
-      // Chrome may give this page the pointer in the middle of a drag that began in the player.
-      if (popup.isVideoDragged()) popup.onPageDragMove(e);
-      else if (!e.buttons && popup.isPointerInside()) popup.send("wlp:pointer-outside");
-    }
+    if (e.buttons) return;
+    for (const popup of popups) if (popup.isPointerInside() && !popup.isOnSurface(e)) popup.leaveVideo();
   }, { capture: true, passive: true, signal: listeners.signal });
-  window.addEventListener("pointerup", () => {
-    for (const popup of popups) if (popup.isVideoDragged()) popup.send("wlp:drag-over");
-  }, { capture: true, signal: listeners.signal });
 
   window.addEventListener("message", (e) => {
-    // The player is the pop-up's frame, or the frame inside that one (player.html).
-    if (e.source) popups.find((p) => [e.source, e.source.parent].includes(p.frameWindow()))?.onPlayerMessage(e.data);
+    if (e.source) popups.find((p) => p.frameWindow() === e.source)?.onPlayerMessage(e.data);
   }, { signal: listeners.signal });
 
   window.addEventListener("resize", () => {
     for (const popup of popups) popup.refit();
-    readPageZoom(); // zooming the page also lands here
   }, { signal: listeners.signal });
-
-  // Browser zoom, to turn distances on the screen into distances on the page.
-  let pageZoom = 1;
-  function readPageZoom() {
-    if (!chrome.runtime?.id) return;
-    chrome.runtime.sendMessage({ type: "zoom" }).then((zoom) => { pageZoom = zoom || 1; }, () => {});
-  }
 
   function openPlayer(embed, url) {
     if (settings.multiple) {
@@ -382,7 +371,6 @@
     } else {
       closeAll();
     }
-    readPageZoom();
     const popup = createPopup(embed, url);
     popups.push(popup);
     popup.setZIndex(++topZIndex);
@@ -441,6 +429,7 @@
           <div class="spinner" role="progressbar" aria-label="Loading"></div>
           <iframe title="${embed.provider} video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   referrerpolicy="strict-origin-when-cross-origin" credentialless></iframe>
+          <div class="surface"></div>
         </div>
         ${["n", "s", "w", "e", "nw", "ne", "sw", "se"].map((g) => `<div class="grip ${g}"></div>`).join("")}
       </div>`;
@@ -448,6 +437,7 @@
     const win = root.querySelector(".win");
     const bar = root.querySelector(".bar");
     const stage = root.querySelector(".stage");
+    const surface = root.querySelector(".surface");
     const iframe = root.querySelector("iframe");
     const titleEl = root.querySelector(".title");
     titleEl.classList.add("loading");
@@ -476,9 +466,12 @@
       send: (message) => popup.src && iframe.contentWindow.postMessage(message, "*"),
       frameWindow: () => iframe.contentWindow,
       setZIndex: (z) => { win.style.zIndex = z; },
-      isPointerInside: () => win.classList.contains("hovered"),
-      isVideoDragged: () => videoDrag !== null,
-      onPageDragMove,
+      isPointerInside: () => win.classList.contains("hovered") || surface.classList.contains("open"),
+      isOnSurface: (e) => e.composedPath().includes(surface),
+      leaveVideo() {
+        surface.classList.remove("open");
+        popup.send("wlp:pointer-outside");
+      },
       box: () => ({
         left: rect.left, top: rect.top,
         right: rect.left + rect.width, bottom: rect.top + heightFor(layout, rect.width),
@@ -562,6 +555,8 @@
     }
     useLayout(layout);
 
+    let controlAreas = []; // the player's buttons and sliders, in its own page's pixels
+
     // What the scripts inside the player (player-*.js) report.
     function onPlayerMessage(message) {
       switch (message?.type) {
@@ -577,8 +572,10 @@
         case "wlp:hover":
           win.classList.toggle("hovered", message.inside === true);
           return;
-        case "wlp:drag":
-          return onVideoDrag(message);
+        case "wlp:surface":
+          if (Array.isArray(message.areas)) controlAreas = message.areas;
+          else surface.classList.toggle("open", message.open === true);
+          return;
         case "wlp:no-video":
           return openInTab(popup);
         case "wlp:shape": {
@@ -605,60 +602,58 @@
       }
     });
 
-    // Drag by the title bar.
-    bar.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || e.target.closest(".btn")) return;
-      const start = { ...rect, x: e.clientX, y: e.clientY };
-      let moved = false;
-      bar.setPointerCapture(e.pointerId);
-      const move = (ev) => {
-        if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return;
-        moved = true;
-        win.classList.add("dragging");
-        moveTo({
-          ...start,
-          left: start.left + ev.clientX - start.x,
-          top: start.top + ev.clientY - start.y,
-        });
-      };
-      const up = () => {
-        win.classList.remove("dragging");
-        bar.removeEventListener("pointermove", move);
-        bar.removeEventListener("pointerup", up);
-        bar.removeEventListener("pointercancel", up);
-        if (moved) save();
-      };
-      bar.addEventListener("pointermove", move);
-      bar.addEventListener("pointerup", up);
-      bar.addEventListener("pointercancel", up);
-    });
+    // Drag by the title bar, or by the video through the surface over it. Both are elements of
+    // this page. Dragging from inside the player doesn't work well: it would have to report a
+    // pointer whose position it can't know, because it moves along itself.
+    function dragWith(handle, onClick) {
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || e.target.closest(".btn")) return;
+        const start = { ...rect, x: e.clientX, y: e.clientY };
+        let moved = false;
+        handle.setPointerCapture(e.pointerId);
+        const move = (ev) => {
+          if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4) return;
+          moved = true;
+          win.classList.add("dragging");
+          moveTo({
+            ...start,
+            left: start.left + ev.clientX - start.x,
+            top: start.top + ev.clientY - start.y,
+          });
+        };
+        const up = (ev) => {
+          win.classList.remove("dragging");
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", up);
+          handle.removeEventListener("pointercancel", up);
+          if (moved) save();
+          else if (ev.type === "pointerup") onClick?.(ev);
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", up);
+        handle.addEventListener("pointercancel", up);
+      });
+    }
+    dragWith(bar);
+    // offsetX/Y on the surface are positions in the player's page: it fills the same box. They
+    // are only right while the event is being handled.
+    dragWith(surface, (e) => popup.send({ type: "wlp:click", x: e.offsetX, y: e.offsetY }));
 
-    // Drag by the video itself. player-drag.js reports how far the pointer has gone.
-    let videoDrag = null; // { left, top, page } where the drag began; for `page` see onPageDragMove
-    function onVideoDrag({ phase, x, y, dx, dy }) {
-      if (phase === "start") {
-        videoDrag = { left: rect.left, top: rect.top, page: null };
-        win.classList.add("moving");
+    let pointing = 0;
+    surface.addEventListener("pointermove", (e) => {
+      if (e.buttons) return;
+      const { offsetX: x, offsetY: y } = e;
+      if (controlAreas.some(([left, top, right, bottom]) => x >= left && x <= right && y >= top && y <= bottom)) {
+        surface.classList.add("open");
       }
-      if (!videoDrag || ![x, y, dx, dy].every(Number.isFinite)) return;
-      videoDrag.page = null;
-      moveTo({ width: rect.width, left: videoDrag.left + x + dx / pageZoom, top: videoDrag.top + y + dy / pageZoom });
-      if (phase !== "end") return;
-      videoDrag = null;
-      win.classList.remove("moving");
-      save();
-    }
-    // A fast pointer can leave the player and come to this page for a moment. Follow it from
-    // there. The player's next report covers this stretch too, so it replaces what is done here.
-    function onPageDragMove(e) {
-      if (e.buttons) {
-        const from = (videoDrag.page ??= { x: e.clientX, y: e.clientY, left: rect.left, top: rect.top });
-        return moveTo({ width: rect.width, left: from.left + e.clientX - from.x, top: from.top + e.clientY - from.y });
-      }
-      // Moving the window makes Chrome send this page moves with no button in them, although one
-      // is down. Only a real move with the button up means the release was missed.
-      if (e.movementX || e.movementY) popup.send("wlp:drag-over");
-    }
+      cancelAnimationFrame(pointing);
+      pointing = requestAnimationFrame(() => popup.send({ type: "wlp:point", x, y }));
+    });
+    surface.addEventListener("pointerleave", () => {
+      cancelAnimationFrame(pointing);
+      // When it opens, the pointer hasn't left: it's on a button of the player.
+      if (!surface.classList.contains("open")) popup.leaveVideo();
+    });
 
     // Resize from an edge or corner; the opposite one stays put.
     for (const grip of root.querySelectorAll(".grip")) {

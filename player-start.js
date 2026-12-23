@@ -29,6 +29,9 @@
   for (const type of ["pointerdown", "keydown"]) {
     window.addEventListener(type, () => isHeld() || stop(), true);
   }
+  window.addEventListener("message", (e) => {
+    if (e.source === window.parent && e.data?.type === "wlp:click" && !isHeld()) stop();
+  });
 
   // Facebook mutes the video again while it sets up, so repeat until it sticks.
   function start() {

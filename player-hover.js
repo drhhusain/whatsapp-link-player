@@ -32,9 +32,12 @@
     if (!e.buttons) setPlain(true);
   });
 
-  // content.js reports the pointer moving elsewhere on the page, in case that leave is missed.
+  // The pointer is usually on the surface over the picture (see player-surface.js), where only
+  // content.js sees it.
   window.addEventListener("message", (e) => {
-    if (e.source === window.parent && e.data === "wlp:pointer-outside") setPlain(true);
+    if (e.source !== window.parent) return;
+    if (e.data === "wlp:pointer-outside") setPlain(true);
+    if (e.data?.type === "wlp:point") setPlain(false);
   });
 
   // Tabbing to a control has to show it.

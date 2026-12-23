@@ -59,7 +59,7 @@ Click **Remove** on the Link Player card in `chrome://extensions`. This also del
 ## The player window
 
 - The title bar shows the site's logo and the video's real title.
-- **Move:** drag the video itself, anywhere except its progress bar, or the title bar. A click without moving still plays or pauses.
+- **Move:** drag the video itself, anywhere except its buttons and progress bar, or the title bar. A click without moving still plays or pauses.
 - **Resize:** drag any edge or corner. The window keeps its shape, so the video always fits. The smallest size is 160×90, or 90×160 for tall videos. Size and position are remembered, separately for wide, square and tall videos. The window takes each video's own shape once it loads.
 - **Enlarge:** double-click the title bar. Double-click again to restore.
 - **Plays at once, with sound**, on every site.
@@ -122,7 +122,7 @@ Click the extension's toolbar icon.
 | `player-solo.js` / `.css` | Runs inside Instagram, X, Threads and Snapchat embeds: shows only the post's video, with Chrome's own controls, or reports that there is none. |
 | `insert-node.js` | Adds the player window to the page, without WhatsApp's policy notice landing on this extension's error page. |
 | `player-sync.js` | Runs inside every embed: lets only one pop-up play at a time, and reports clicks and `Esc` made inside the player. |
-| `player-drag.js` | Runs inside every embed: lets you move the pop-up by dragging the video. |
+| `player-surface.js` | Runs inside every embed. A clear layer over the picture lets WhatsApp's page move the pop-up; this script opens it over buttons and sliders, and plays or pauses on a click. |
 | `player-hover.js` / `.css` | Runs inside every embed except Vimeo and Loom: hides the controls unless the pointer is over the player. Also removes Facebook's recommended videos. |
 | `popup.*` | The history panel and settings. Follows the system's light or dark theme. |
 
