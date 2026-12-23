@@ -310,7 +310,7 @@
     return chrome.runtime.getURL("player.html") + "?src=" + encodeURIComponent(embed.src);
   }
 
-  // Open pop-ups, back to front. Without the "Multiple pop-ups" setting there's at most one.
+  // Open pop-ups, back to front. Without the "Open several videos at once" setting there's at most one.
   const popups = [];
   let turn = null; // the pop-up whose video may play
   let topZIndex = 2147000000;

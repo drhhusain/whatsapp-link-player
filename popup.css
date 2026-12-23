@@ -153,7 +153,8 @@ h1 { font-size: 15px; font-weight: 650; margin: 0; flex: 1; letter-spacing: -.01
 }
 .tile .tile-play svg { width: 16px; height: 16px; }
 .item:hover .tile-play, .item-main:focus-visible .tile-play { opacity: 1; }
-.text { min-width: 0; flex: 1; display: grid; gap: 2px; }
+/* minmax(0, …): a long line is cut off instead of widening the row. */
+.text { min-width: 0; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .title {
   font-weight: 550; line-height: 18px; overflow: hidden; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;

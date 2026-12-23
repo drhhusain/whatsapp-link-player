@@ -70,7 +70,7 @@ While a video plays you see only the video. The title bar shows while the pointe
 
 ### Multiple pop-ups
 
-Off by default: a new video replaces the last one. Turn on **Multiple pop-ups** in Settings to open each video in its own pop-up.
+Off by default: a new video replaces the last one. Turn on **Open several videos at once** in Settings to open each video in its own pop-up.
 
 - **One plays at a time.** Opening or starting a video pauses the others where they are. Click a paused one to carry on; that pauses the rest.
 - **Placement:** a new pop-up takes a free spot, a little smaller if needed. When the screen is full, they stack.
@@ -91,7 +91,7 @@ Click the extension's toolbar icon.
 
 **Settings** (the sliders icon):
 
-- **Multiple pop-ups:** see above.
+- **Open several videos at once:** see [Multiple pop-ups](#multiple-pop-ups).
 - **Sites that open in a pop-up:** switch each site on or off.
 - **History:** stop saving links, export all of them as CSV (time, site, title, chat, URL), or clear them. Clearing can be undone.
 - A short list of what you can do with the player.

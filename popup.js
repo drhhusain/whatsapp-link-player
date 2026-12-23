@@ -125,7 +125,7 @@ function renderItem(h, q) {
   const plays = isVideo(h) && whatsappTab && settings.enabled && settings.sites[providerOf(h)] !== false;
 
   const main = el("a", { className: "item-main", href: h.url, target: "_blank", rel: "noopener noreferrer" });
-  main.title = `${plays ? "Play in WhatsApp" : "Open in a new tab"}\n${title}`;
+  main.title = [plays ? "Play in WhatsApp" : "Open in a new tab", title, metaOf(h).join(" · ")].join("\n");
   if (plays) {
     main.addEventListener("click", (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return; // opens in a tab or window, as usual

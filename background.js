@@ -103,8 +103,21 @@ function mergeRepeats(history) {
   return [...rows.values()];
 }
 
-// History from before repeats were merged.
-chrome.runtime.onInstalled.addListener(() => updateHistory(mergeRepeats));
+// Links saved by an early version, or while offline, have no title. One at a time, so that a
+// site doesn't get dozens of requests at once.
+async function fillTitles() {
+  const { history = [] } = await chrome.storage.local.get("history");
+  const urls = new Set(history.filter((e) => !e.title && toEmbed(e.url)).map((e) => e.url));
+  for (const url of urls) {
+    const provider = toEmbed(url).provider;
+    const meta = await getMeta(url);
+    await updateHistory((h) => h.map((e) => (e.url === url && !e.title ? { ...e, provider, ...meta } : e)));
+  }
+}
+
+// Brings history from earlier versions up to date, then again looks for titles that are missing.
+chrome.runtime.onInstalled.addListener(() => updateHistory(mergeRepeats).then(fillTitles));
+chrome.runtime.onStartup.addListener(fillTitles);
 
 async function logEntry(entry) {
   const settings = readSettings(await chrome.storage.local.get(["settings", "enabled"]));
