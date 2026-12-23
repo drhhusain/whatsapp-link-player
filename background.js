@@ -235,6 +235,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     attached.then(attachToOpenTabs).then(() => reply(true), () => reply(false));
     return true;
   }
+  if (msg?.type === "zoom" && sender.tab) {
+    chrome.tabs.getZoom(sender.tab.id).then(reply, () => reply(1));
+    return true;
+  }
   if (!msg || typeof msg.url !== "string") return;
   if (msg.type === "log" && msg.entry) {
     logEntry({ ...msg.entry, url: msg.url });
