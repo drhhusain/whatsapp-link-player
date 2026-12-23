@@ -4,18 +4,25 @@
 (() => {
   // YouTube sits directly in WhatsApp's page, the others in this extension's player page.
   const extension = new URL(chrome.runtime.getURL("")).origin;
-  const parentOrigin = location.ancestorOrigins[0];
-  if (!["https://web.whatsapp.com", extension].includes(parentOrigin)) return;
+  if (!["https://web.whatsapp.com", extension].includes(location.ancestorOrigins[0])) return;
 
   const DRAG_FROM_PX = 5;
   const SLIDERS = '[role="slider"], input[type="range"]';
 
-  let press = null; // { id, x, y, dx, dy } from pointerdown to pointerup
+  let press = null; // { id, target, x, y } from pointerdown to pointerup
   let dragging = false;
 
-  // Screen coordinates, because the page under the pointer moves along with the drag.
-  const report = (phase) =>
-    window.parent.postMessage({ type: "wlp:drag", phase, dx: press.dx, dy: press.dy }, parentOrigin);
+  // Straight to WhatsApp's page, past this extension's player page, to save time. Positions are
+  // on the screen, because this page moves along with the drag. `time` lets content.js drop a
+  // report that arrives late.
+  const report = (phase, e) =>
+    window.top.postMessage(
+      {
+        type: "wlp:drag", phase, startX: press.x, startY: press.y,
+        ...(e && { x: e.screenX, y: e.screenY, time: performance.timeOrigin + e.timeStamp }),
+      },
+      "https://web.whatsapp.com"
+    );
 
   function onSlider(e) {
     if (e.composedPath().some((el) => el instanceof Element && el.matches(SLIDERS))) return true;
@@ -32,26 +39,30 @@
 
   window.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !e.isPrimary || document.fullscreenElement || onSlider(e)) return;
-    press = { id: e.pointerId, x: e.screenX, y: e.screenY, dx: 0, dy: 0 };
+    press = { id: e.pointerId, target: e.composedPath()[0], x: e.screenX, y: e.screenY };
   }, true);
 
-  window.addEventListener("pointermove", (e) => {
+  function onMove(e) {
     if (!press || e.pointerId !== press.id) return;
     if (!e.buttons) return finish(); // the release happened where this page couldn't see it
-    press.dx = e.screenX - press.x;
-    press.dy = e.screenY - press.y;
     if (!dragging) {
-      if (Math.hypot(press.dx, press.dy) < DRAG_FROM_PX) return;
+      if (Math.hypot(e.screenX - press.x, e.screenY - press.y) < DRAG_FROM_PX) return;
       dragging = true;
-      report("start");
+      report("start", e);
+      // Vimeo plays at double speed while the video is held down. This isn't a hold.
+      press.target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, composed: true }));
     }
-    report("move");
-  }, true);
+    report("move", e);
+  }
+  // Raw updates come as the mouse sends them. pointermove waits for this page's next frame, and
+  // the pop-up would then move a frame late, unevenly.
+  window.addEventListener("pointerrawupdate", onMove, true);
+  window.addEventListener("pointermove", onMove, true);
 
-  function finish() {
+  function finish(e) {
     if (!press) return;
     if (dragging) {
-      report("end");
+      report("end", e?.type === "pointerup" ? e : null);
       // The browser sends a click after the release. It would pause the video.
       const swallow = (click) => {
         click.preventDefault();
@@ -66,9 +77,9 @@
   window.addEventListener("pointerup", finish, true);
   window.addEventListener("pointercancel", finish, true);
 
-  // content.js sees the pointer moving elsewhere with no button down: same missed release.
+  // content.js saw the release, or the pointer moving elsewhere with no button down.
   window.addEventListener("message", (e) => {
-    if (e.source === window.parent && e.data === "wlp:pointer-outside") finish();
+    if (e.source === window.parent && e.data === "wlp:drag-over") finish();
   });
 
   // Links, images and text would start a drag or selection of their own.

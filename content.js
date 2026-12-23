@@ -136,7 +136,7 @@
   const PLAYER_CSS = `
     :host { all: initial; }
     .win {
-      position: fixed; display: flex; flex-direction: column;
+      position: fixed; left: 0; top: 0; will-change: translate; display: flex; flex-direction: column;
       border-radius: 12px; box-shadow: var(--shadow);
       --shadow: 0 0 0 1px rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.25), 0 24px 56px -8px rgba(0,0,0,.55);
       font: 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -193,7 +193,7 @@
     .btn:focus-visible { outline: 2px solid #8ab4f8; outline-offset: -2px; }
 
     .stage { position: relative; flex: 1; min-height: 0; background: #000; overflow: hidden; border-radius: 0 0 12px 12px; }
-    iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; border: 0; display: block; }
     .win.dragging iframe, .win.resizing iframe { pointer-events: none; }
 
     .spinner {
@@ -243,15 +243,15 @@
     return Math.round(Math.max(Math.min(width, max), Math.min(min, max)));
   }
 
-  function place(win, layout, r) {
+  // The nearest allowed size and position.
+  function fit(layout, r) {
     const width = fitWidth(layout, r.width);
     const height = heightFor(layout, width);
-    const left = Math.min(Math.max(r.left, MARGIN), window.innerWidth - width - MARGIN);
-    const top = Math.min(Math.max(r.top, MARGIN), window.innerHeight - height - MARGIN);
-    Object.assign(win.style, {
-      left: left + "px", top: top + "px", width: width + "px", height: height + "px",
-    });
-    return { left, top, width };
+    return {
+      width,
+      left: Math.min(Math.max(r.left, MARGIN), window.innerWidth - width - MARGIN),
+      top: Math.min(Math.max(r.top, MARGIN), window.innerHeight - height - MARGIN),
+    };
   }
 
   function defaultRect(layout) {
@@ -348,12 +348,19 @@
   // The page gets no pointer events while the pointer is over a video's frame, so any move here
   // means it is outside. player-hover.js then hides the site's controls.
   window.addEventListener("pointermove", (e) => {
-    if (e.buttons) return;
-    for (const popup of popups) if (popup.isPointerInside()) popup.send("wlp:pointer-outside");
+    for (const popup of popups) {
+      // Chrome may give this page the pointer in the middle of a drag that began in the player.
+      if (popup.isVideoDragged()) popup.onPageDragMove(e);
+      else if (!e.buttons && popup.isPointerInside()) popup.send("wlp:pointer-outside");
+    }
   }, { capture: true, passive: true, signal: listeners.signal });
+  window.addEventListener("pointerup", () => {
+    for (const popup of popups) if (popup.isVideoDragged()) popup.send("wlp:drag-over");
+  }, { capture: true, signal: listeners.signal });
 
   window.addEventListener("message", (e) => {
-    if (e.source) popups.find((p) => p.frameWindow() === e.source)?.onPlayerMessage(e.data);
+    // The player is the pop-up's frame, or the frame inside that one (player.html).
+    if (e.source) popups.find((p) => [e.source, e.source.parent].includes(p.frameWindow()))?.onPlayerMessage(e.data);
   }, { signal: listeners.signal });
 
   window.addEventListener("resize", () => {
@@ -469,12 +476,14 @@
       send: (message) => popup.src && iframe.contentWindow.postMessage(message, "*"),
       frameWindow: () => iframe.contentWindow,
       setZIndex: (z) => { win.style.zIndex = z; },
-      isPointerInside: () => win.classList.contains("hovered") || win.classList.contains("moving"),
+      isPointerInside: () => win.classList.contains("hovered"),
+      isVideoDragged: () => videoDrag !== null,
+      onPageDragMove,
       box: () => ({
         left: rect.left, top: rect.top,
         right: rect.left + rect.width, bottom: rect.top + heightFor(layout, rect.width),
       }),
-      refit: () => { rect = place(win, layout, rect); },
+      refit: () => moveTo(rect),
       flash() {
         win.classList.remove("flash");
         void win.offsetWidth; // restarts the animation if it's still running
@@ -503,6 +512,37 @@
     // ---- position and size ----
 
     let rect;
+    let drawing = 0;
+
+    // The window follows `rect`, at most once per screen refresh.
+    function moveTo(r) {
+      rect = fit(layout, r);
+      if (!drawing) drawing = requestAnimationFrame(draw);
+    }
+    function draw() {
+      cancelAnimationFrame(drawing);
+      drawing = 0;
+      const dpr = window.devicePixelRatio;
+      const snap = (v) => Math.round(v * dpr) / dpr; // whole pixels, or the picture shimmers
+      win.style.translate = `${snap(rect.left)}px ${snap(rect.top)}px`;
+      win.style.width = rect.width + "px";
+      win.style.height = heightFor(layout, rect.width) + "px";
+      if (resizedFrom) iframe.style.scale = rect.width / resizedFrom;
+    }
+
+    // While you resize, the video keeps its size and is only scaled, which is cheap. The site's
+    // player lays itself out for the new size once, at the end.
+    let resizedFrom = 0; // the width when resizing began
+    function holdVideoSize() {
+      resizedFrom = rect.width;
+      Object.assign(iframe.style, { width: rect.width + "px", height: heightFor(layout, rect.width) - BAR_HEIGHT + "px" });
+    }
+    function releaseVideoSize() {
+      draw();
+      resizedFrom = 0;
+      Object.assign(iframe.style, { width: "", height: "", scale: "" });
+    }
+
     let restoreRect = null; // set while enlarged by double-click
     let wasPlacedByHand = false;
     function useLayout(next) {
@@ -511,7 +551,8 @@
       const others = popups.filter((p) => p !== popup);
       const put = (r) => {
         if (wasPlacedByHand) r = { width: r.width, left: rect.left, top: rect.top };
-        rect = place(win, layout, freeSpot(r, layout, wasPlacedByHand ? [] : others));
+        rect = fit(layout, freeSpot(r, layout, wasPlacedByHand ? [] : others));
+        draw(); // at once: a new pop-up must not show up in the corner first
       };
       put(defaultRect(layout));
       if (!chrome.runtime?.id) return; // the extension restarted: no saved size to read
@@ -556,11 +597,11 @@
     bar.addEventListener("dblclick", (e) => {
       if (e.target.closest(".btn")) return;
       if (restoreRect) {
-        rect = place(win, layout, restoreRect);
+        moveTo(restoreRect);
         restoreRect = null;
       } else {
         restoreRect = rect;
-        rect = place(win, layout, largeRect(layout));
+        moveTo(largeRect(layout));
       }
     });
 
@@ -574,7 +615,7 @@
         if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return;
         moved = true;
         win.classList.add("dragging");
-        rect = place(win, layout, {
+        moveTo({
           ...start,
           left: start.left + ev.clientX - start.x,
           top: start.top + ev.clientY - start.y,
@@ -592,23 +633,34 @@
       bar.addEventListener("pointercancel", up);
     });
 
-    // Drag by the video itself. player-drag.js reports how far the pointer went on the screen.
-    let videoDrag = null; // the window's position when the drag began
-    function onVideoDrag({ phase, dx, dy }) {
+    // Drag by the video itself. player-drag.js reports where the pointer is on the screen.
+    let videoDrag = null; // { left, top, startX, startY, time } of the drag in progress
+    function onVideoDrag({ phase, startX, startY, x, y, time }) {
       if (phase === "start") {
-        videoDrag = { ...rect };
+        videoDrag = { left: rect.left, top: rect.top, startX, startY, time: 0 };
         win.classList.add("moving");
       }
-      if (!videoDrag || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
-      rect = place(win, layout, {
-        ...videoDrag,
-        left: videoDrag.left + dx / pageZoom,
-        top: videoDrag.top + dy / pageZoom,
-      });
+      if (!videoDrag) return;
+      dragVideoTo(x, y, time);
       if (phase !== "end") return;
       videoDrag = null;
       win.classList.remove("moving");
       save();
+    }
+    function dragVideoTo(x, y, time) {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !(time >= videoDrag.time)) return;
+      videoDrag.time = time;
+      moveTo({
+        width: rect.width,
+        left: videoDrag.left + (x - videoDrag.startX) / pageZoom,
+        top: videoDrag.top + (y - videoDrag.startY) / pageZoom,
+      });
+    }
+    function onPageDragMove(e) {
+      if (e.buttons) return dragVideoTo(e.screenX, e.screenY, performance.timeOrigin + e.timeStamp);
+      // Moving the window makes Chrome send this page moves with no button in them, although one
+      // is down. Only a real move with the button up means the release was missed.
+      if (e.movementX || e.movementY) popup.send("wlp:drag-over");
     }
 
     // Resize from an edge or corner; the opposite one stays put.
@@ -621,6 +673,7 @@
         const start = { ...rect, height: heightFor(layout, rect.width), x: e.clientX, y: e.clientY };
         grip.setPointerCapture(e.pointerId);
         win.classList.add("resizing");
+        holdVideoSize();
         const move = (ev) => {
           const dx = (ev.clientX - start.x) * (east - west);
           const dy = (ev.clientY - start.y) * (south - north);
@@ -628,7 +681,7 @@
           const dw = Math.abs(dx) > Math.abs(dy / layout.ratio) ? dx : dy / layout.ratio;
           const width = fitWidth(layout, start.width + dw);
           const height = heightFor(layout, width);
-          rect = place(win, layout, {
+          moveTo({
             width,
             left: west ? start.left + start.width - width : start.left,
             top: north ? start.top + start.height - height : start.top,
@@ -636,6 +689,7 @@
         };
         const up = () => {
           win.classList.remove("resizing");
+          releaseVideoSize();
           grip.removeEventListener("pointermove", move);
           grip.removeEventListener("pointerup", up);
           grip.removeEventListener("pointercancel", up);
