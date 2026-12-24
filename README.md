@@ -1,11 +1,11 @@
 # Link Player for WhatsApp Web
 
-A Chrome extension for WhatsApp Web. It plays shared videos in a floating window inside WhatsApp, instead of opening a new tab, and keeps a searchable history of every link you open.
+A Chrome extension for WhatsApp Web. It plays shared videos in a floating window inside WhatsApp, instead of opening a new tab, and keeps a searchable history of the links you open.
 
 - **Videos play in place:** YouTube (videos, Shorts, live, `t=` start times), Instagram (Reels and video posts), Facebook (videos, Reels, short links), X, Threads, Snapchat Spotlight, Vimeo and Loom.
 - **Posts without a playable video** (a text post on X, a photo on Instagram) open in a new tab by themselves after a second or two.
 - **Other links** open in a new tab, as usual.
-- **History:** every link you click is saved with its title, the chat it came from and the time. Click the toolbar icon to see it.
+- **History:** links you click are saved with the chat they came from and the time, and videos with their title. Click the toolbar icon to see the list.
 
 ## Install
 
@@ -37,7 +37,7 @@ You need Chrome on a computer. It takes about a minute.
 
 To see your link history and the settings, click the puzzle icon in Chrome's toolbar, then **Link Player**. Click the pin next to it to keep it in the toolbar.
 
-Edge, Brave, Opera and other Chromium browsers should work the same way, but only Chrome has been tested. Firefox and Safari aren't supported.
+It's tested in Chrome and Brave. Edge, Opera and other Chromium browsers should work the same way. Firefox and Safari aren't supported.
 
 ### Update
 
@@ -65,7 +65,7 @@ Click **Remove** on the Link Player card in `chrome://extensions`. This also del
 - **Plays at once, with sound**, on every site.
 - **Stays out of the way:** it opens above the message box, and after you click a video, typing goes on in the chat.
 - **Close:** ✕, or `Esc`. While you're typing or searching in WhatsApp, `Esc` belongs to WhatsApp, unless you're pointing at the pop-up. The ↗ button opens the video on its own site.
-- `Ctrl`-click or `⌘`-click a link to open it in a tab without the player.
+- `Ctrl`-click or `⌘`-click a link to open it in a tab without the player. Links opened this way aren't saved in the history.
 
 While a video plays you see only the video. The title bar shows while the pointer is over the window, and the video's controls show while it is over the player. Both go as soon as the pointer leaves, even when the video is paused. Facebook's recommended videos are removed.
 
@@ -101,10 +101,10 @@ Click the extension's toolbar icon.
 
 | Permission | Why |
 | --- | --- |
-| `web.whatsapp.com` | Runs the player on WhatsApp Web, and lets **Play in WhatsApp** find your tab. |
-| `youtube.com`, `vimeo.com`, `loom.com`, `publish.x.com` | Looks up video titles through each site's public oEmbed endpoint. See [Privacy](#privacy). |
-| `instagram.com`, `threads.com`, `threads.net`, `snapchat.com`, `platform.twitter.com` | Reads video titles, follows Instagram and Snapchat short links, and shows only the video in each site's embed. |
+| `web.whatsapp.com` | Runs the player on WhatsApp Web, and lets the panel find that tab to play a video in it. |
+| `instagram.com`, `threads.com`, `threads.net`, `snapchat.com` | Reads video titles and follows Instagram and Snapchat short links. The other sites offer titles to anyone, so they need no permission. |
 | `facebook.com`, `fb.watch` | Reads video titles and follows Facebook short links to the video. |
+| Running inside the video players | In every site's embedded player: starts the video with sound, hides the controls when you point elsewhere, and shows only the video of a post. |
 | `declarativeNetRequestWithHostAccess` | Removes two headers, only inside this extension's player window: the one that stops Facebook, Instagram and Threads from starting by themselves, and the one that stops Snapchat's embed from loading in an extension page. |
 | `favicon` | Shows site icons in the history from Chrome's own icon cache. No request leaves your computer. |
 | `scripting` | Attaches the player to WhatsApp Web tabs that were already open when the extension was installed, updated or switched on. |
@@ -124,7 +124,7 @@ Click the extension's toolbar icon.
 | `icons.js` | Site logos (official marks from [Simple Icons](https://simpleicons.org), CC0) and UI icons. |
 | `content.js` | On WhatsApp Web: catches link clicks, reports them for the history, and draws the player window (in a shadow root, so WhatsApp's styles can't leak in). |
 | `page-hook.js` | Runs in WhatsApp's own page and wraps `window.open`, for links WhatsApp opens from code (for example, link preview cards). |
-| `background.js` | Writes history (one writer, so two WhatsApp tabs can't overwrite each other), fetches titles, follows Facebook short links, attaches the player to WhatsApp tabs that are already open, opens posts without a video in a tab, and sets the header rules above. |
+| `background.js` | Writes history (one writer, so two WhatsApp tabs can't overwrite each other), fetches titles, follows short links, attaches the player to WhatsApp tabs that are already open, opens posts without a video in a tab, and sets the header rules above. |
 | `player.html` / `player.js` | Hosts every player except YouTube. WhatsApp's Content Security Policy allows only `*.youtube.com` frames, so the others go through this extension page. It frames only known player URLs. |
 | `player-start.js` | Runs inside Facebook, Instagram, X, Threads and Snapchat embeds: starts the video with sound and reports its shape. Leaves the controls alone once you use them. |
 | `player-solo.js` / `.css` | Runs inside Instagram, X, Threads and Snapchat embeds: shows only the post's video, with Chrome's own controls, or reports that there is none. |
@@ -140,6 +140,8 @@ WhatsApp Web sends `Cross-Origin-Embedder-Policy: require-corp`, which blocks em
 
 - Because the player isn't signed in: YouTube Premium doesn't apply (ads may show), and age-restricted, private and friends-only videos don't play. Use ↗ for those.
 - Videos whose owners turned off embedding show an error in the player. Use ↗.
+- Pop-ups live inside the WhatsApp Web tab. They don't stay on top when you switch to another tab or app.
+- In Brave on Windows, dragging by the video has been seen to jitter. Dragging by the title bar is smooth.
 - Some Instagram videos (often ones with licensed music) only play on Instagram, so those open in a tab.
 - TikTok, Dailymotion, Reddit and Twitch links open in a tab. TikTok is blocked in India, Dailymotion and Reddit refused to load in testing, and Twitch doesn't allow embedding in an extension page.
 - The chat name comes from WhatsApp's page layout (`#main header`). If WhatsApp changes that layout, the name may come out blank while the rest keeps working.

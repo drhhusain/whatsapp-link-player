@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Link Player for WhatsApp Web",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Play YouTube, Instagram, Facebook, X and other video links in a pop-up on WhatsApp Web, and find every link you opened.",
   "permissions": [
     "storage",
@@ -11,14 +11,9 @@
   ],
   "host_permissions": [
     "https://web.whatsapp.com/*",
-    "https://www.youtube.com/*",
-    "https://vimeo.com/*",
-    "https://www.loom.com/*",
     "https://fb.watch/*",
     "https://*.facebook.com/*",
     "https://*.instagram.com/*",
-    "https://platform.twitter.com/*",
-    "https://publish.x.com/*",
     "https://www.threads.com/*",
     "https://www.threads.net/*",
     "https://*.snapchat.com/*"
@@ -135,9 +130,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "player.html",
-        "player.js",
-        "embeds.js"
+        "player.html"
       ],
       "matches": [
         "https://web.whatsapp.com/*"

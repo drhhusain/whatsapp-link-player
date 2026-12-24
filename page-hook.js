@@ -25,3 +25,6 @@
     return originalOpen.call(this, url, ...rest);
   };
 })();
+// Every window WhatsApp opens passes through here, so Chrome lists WhatsApp's own policy notices
+// under this extension. This name keeps them off its error page (see insert-node.js).
+//# sourceURL=link-player-page-hook

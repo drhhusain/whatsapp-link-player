@@ -256,8 +256,11 @@ async function playInWhatsApp(url) {
   }
 }
 
+// Titles are written by strangers. A spreadsheet runs a cell that starts with one of these as a
+// formula; the apostrophe makes it plain text.
 function csvCell(v) {
-  return `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const text = String(v ?? "").replace(/^(?=[=+\-@\t\r])/, "'");
+  return `"${text.replace(/"/g, '""')}"`;
 }
 
 $("export").addEventListener("click", () => {

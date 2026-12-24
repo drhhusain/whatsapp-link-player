@@ -72,6 +72,16 @@
 
   // ---------- link interception ----------
 
+  // Links to other websites. Not WhatsApp's own windows (calls, for example) or blank pages.
+  function isWebLink(href) {
+    try {
+      const { protocol, origin } = new URL(href, location.href);
+      return /^https?:$/.test(protocol) && origin !== location.origin;
+    } catch {
+      return false;
+    }
+  }
+
   // Capture phase on window runs before WhatsApp's own click handlers.
   window.addEventListener(
     "click",
@@ -79,21 +89,14 @@
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
       if (!a) return;
-      let url;
-      try {
-        url = new URL(a.href, location.href);
-      } catch {
-        return;
-      }
-      if (!/^https?:$/.test(url.protocol) || url.origin === location.origin) return;
-      if (!isAttached()) return;
+      if (!isWebLink(a.href) || !isAttached()) return;
 
-      const embed = playable(url.href);
-      logLink(url.href, Boolean(embed));
+      const embed = playable(a.href);
+      logLink(a.href, Boolean(embed));
       if (embed) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        openPlayer(embed, url.href);
+        openPlayer(embed, a.href);
       }
     },
     { capture: true, signal: listeners.signal }
@@ -107,7 +110,7 @@
     } catch {
       return;
     }
-    if (!isAttached()) return;
+    if (!isWebLink(detail.url) || !isAttached()) return;
     const embed = playable(detail.url);
     logLink(detail.url, Boolean(embed));
     if (embed) {

@@ -119,7 +119,9 @@ async function fillTitles() {
 }
 
 // Brings history from earlier versions up to date, then again looks for titles that are missing.
-chrome.runtime.onInstalled.addListener(() => updateHistory(mergeRepeats).then(fillTitles));
+const isWebLink = (e) => /^https?:/.test(e.url) && !e.url.startsWith("https://web.whatsapp.com/");
+chrome.runtime.onInstalled.addListener(() =>
+  updateHistory((h) => mergeRepeats(h.filter(isWebLink))).then(fillTitles));
 chrome.runtime.onStartup.addListener(fillTitles);
 
 async function logEntry(entry) {
