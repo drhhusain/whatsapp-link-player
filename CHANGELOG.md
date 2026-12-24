@@ -4,6 +4,7 @@ The code is in Git from 0.8.0 on. Earlier versions are listed from memory of the
 
 ## 2026-12-24
 
+- **0.11.2** Two links opened in quick succession: the second one always plays. Before, now and then neither did.
 - **0.11.1** Only real links are saved. Five permissions fewer. Safe CSV export.
 - **0.11.0** Pop-ups open above the message box. Typing and `Esc` stay with the chat. Undo keeps links opened meanwhile. Slow videos play. Titles are looked up without login.
 - **0.10.1** Missing titles are filled in. The list no longer scrolls sideways.

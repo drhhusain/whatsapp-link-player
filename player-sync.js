@@ -40,7 +40,7 @@
       return;
     }
     setHeld(false);
-    report("wlp:playing");
+    report("wlp:playing", { byUser: navigator.userActivation.isActive });
   }, true);
   document.addEventListener("playing", ({ target: video }) => {
     if (isHeld()) video.pause();

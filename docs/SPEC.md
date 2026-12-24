@@ -1,6 +1,6 @@
 # Specification
 
-What Link Player must do, as of version 0.11.1. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
+What Link Player must do, as of version 0.11.2. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
 
 **Goal:** watch videos shared in WhatsApp Web without leaving the chat, and find links again later.
 
@@ -113,4 +113,4 @@ In the order suggested by the review of version 0.10.1:
 5. A "Pop out" button that floats the video over other tabs and apps. To be tried first.
 6. A visible "Close all" when several pop-ups are open.
 7. History that deletes itself after a while.
-8. Automated tests in this repository, and a license.
+8. A license.

@@ -620,6 +620,8 @@
           if (turn !== popup) popup.send("wlp:pause");
           return;
         case "wlp:playing":
+          // It started by itself before the message to wait arrived: another one was opened since.
+          if (turn && turn !== popup && message.byUser !== true) return popup.send("wlp:pause");
           if (!hasPlayed && isAttached()) chrome.runtime.sendMessage({ type: "played", url }).catch(() => {});
           hasPlayed = true;
           return giveTurn(popup);

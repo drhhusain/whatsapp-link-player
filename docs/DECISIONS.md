@@ -84,3 +84,6 @@ The owner found the layer not worth it. It is kept outside the main branch. Drag
 
 ### 21. Nothing is pushed before the owner has tried it
 **By:** Owner, after 0.9.0 went out with flickering controls.
+
+### 22. No automated tests in this repository
+**By:** Owner. A set was written and taken out again. Changes are checked by hand and with throwaway scripts during development.
