@@ -1,0 +1,116 @@
+# Specification
+
+What Link Player must do, as of version 0.11.1. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
+
+**Goal:** watch videos shared in WhatsApp Web without leaving the chat, and find links again later.
+
+**Principles**
+
+1. It never gets in the way of chatting.
+2. A link always leads somewhere. If the pop-up can't play it, it opens in a tab.
+3. It shows the video and nothing else, until you point at it.
+4. The history stays on the user's computer.
+5. It asks for the least access that works.
+
+## Playing
+
+| ID | Requirement |
+| --- | --- |
+| P1 | A click on a video link from a supported site opens a pop-up in the WhatsApp page. `Ctrl`, `⌘`, `Shift` or `Alt` with the click leaves the link to the browser. |
+| P2 | Supported: YouTube, Instagram, Facebook, X, Threads, Snapchat Spotlight, Vimeo, Loom. |
+| P3 | The video starts by itself, with sound, on every site. |
+| P4 | A post without a playable video opens in a tab. The page's content decides, not a timer. After 20 seconds without an answer it opens in a tab too, but the history keeps it as a video. |
+| P5 | Controls and title bar show while the pointer is over the pop-up, and go when it leaves, also while paused. |
+| P6 | A click on the picture plays or pauses. |
+
+## The window
+
+| ID | Requirement |
+| --- | --- |
+| W1 | It opens clear of WhatsApp's message box and Send button, smaller if needed. |
+| W2 | It has the video's own shape and keeps it. The smallest picture is 160×90, or 90×160 when tall. |
+| W3 | It moves by the title bar or the video, and resizes from every edge and corner. |
+| W4 | Size and position are remembered, separately for wide, square and tall videos. |
+| W5 | After a click on a video, typing goes on in the field where it was. |
+| W6 | `Esc` closes the front pop-up. While the user types in WhatsApp it is left to WhatsApp, unless the pointer is on a pop-up. `Shift`+`Esc` closes all. |
+
+## Several pop-ups (off by default)
+
+| ID | Requirement |
+| --- | --- |
+| M1 | Off: a new video replaces the open one. On: each gets its own pop-up, without a limit. |
+| M2 | Only one video plays at a time. The latest one opened or started pauses the others. |
+| M3 | A new pop-up takes a free spot, down to 60% of its size, before pop-ups stack. |
+| M4 | A link that is already open comes to the front and plays. No copy opens. |
+
+## History
+
+| ID | Requirement |
+| --- | --- |
+| H1 | Links clicked in WhatsApp Web are saved with chat, time and site, and videos with their title. At most 500. |
+| H2 | WhatsApp's own windows and blank pages are not saved. |
+| H3 | One row per link per day. Opening it again moves the row to the top. The row names every chat the link came from. |
+| H4 | Tracking codes and different addresses of one video count as the same link. |
+| H5 | Delete and Clear all can be undone. Undo never removes a link that was opened meanwhile. |
+| H6 | A click on a video in the panel plays it in WhatsApp. |
+| H7 | Exported cells can't run as spreadsheet formulas. |
+
+## Privacy
+
+| ID | Requirement |
+| --- | --- |
+| S1 | The history is stored only in `chrome.storage.local`. |
+| S2 | Titles are asked from the video's own site, without the user's login. |
+| S3 | While history is off, no titles are looked up for the saved list. |
+| S4 | Headers are changed only in frames that this extension's player page loads. |
+
+## Quality
+
+- All text has a contrast of at least 4.5:1, in the light and dark theme.
+- The extension's error page in Chrome stays empty in normal use.
+- WhatsApp tabs that are already open pick up a new version without a reload.
+
+## How it fits together
+
+```text
+WhatsApp page                          Extension                    Video site
+content.js ── click ──► pop-up ──────► player.html ──► iframe ────► embed page
+    ▲                     (YouTube goes straight in the iframe)        │
+    │                                                    player-*.js runs in it
+    └────────────── messages: ready, playing, shape, hover, drag ◄─────┘
+    │
+    └── runtime messages ──► background.js ──► history, titles, short links
+                                  ▲
+popup.html (the panel) ───────────┘ delete, restore
+```
+
+- `background.js` is the only writer of the history. Everything else asks it.
+- The README lists what each file does.
+
+**History row:** `{ id, url, chat, at, provider, title, author, played, video, askedAt }`. `video` is `false` only for a post known to have none. `askedAt` is when a title was last looked for without success.
+
+**Settings:** `{ enabled, multiple, keepHistory, sites: { <site>: boolean } }`. Missing values take the defaults in `embeds.js`.
+
+## What it depends on
+
+These belong to others and can change without notice.
+
+| Depends on | If it changes |
+| --- | --- |
+| WhatsApp's `#main header` and `#main footer` | Chat names go blank; pop-ups open over the message box |
+| `.mp4` addresses in Instagram and Threads pages | Slow videos open in a tab |
+| Class names in YouTube's and Facebook's players | Their controls no longer hide |
+| English `og:title` texts on Instagram, Threads and Snapchat | Titles go missing |
+
+## Not done yet
+
+In the order suggested by the review of version 0.10.1:
+
+1. A clear screen when a video fails or the browser is offline.
+2. A play icon on paused videos.
+3. The same link again carries on, instead of starting over (with several pop-ups off).
+4. A hint for first-time users.
+5. A "Pop out" button that floats the video over other tabs and apps. To be tried first.
+6. A visible "Close all" when several pop-ups are open.
+7. History that deletes itself after a while.
+8. Automated tests in this repository, and a license.

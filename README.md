@@ -136,6 +136,8 @@ Click the extension's toolbar icon.
 
 WhatsApp Web sends `Cross-Origin-Embedder-Policy: require-corp`, which blocks embedded players unless they load without cookies. The player therefore uses a `credentialless` iframe, so it isn't signed in to YouTube, Facebook or Vimeo.
 
+More about the project: [what it must do](docs/SPEC.md), [why it is this way](docs/DECISIONS.md) and [what changed when](CHANGELOG.md).
+
 ## Known limits
 
 - Because the player isn't signed in: YouTube Premium doesn't apply (ads may show), and age-restricted, private and friends-only videos don't play. Use ↗ for those.

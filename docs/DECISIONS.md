@@ -1,0 +1,86 @@
+# Decisions
+
+Why Link Player is the way it is. New decisions go at the end. A decision that no longer holds stays here, marked as replaced.
+
+**By** says who decided: *Owner*, or *Developer* for technical choices made on the owner's behalf.
+
+## Playing videos
+
+### 1. Play in WhatsApp's page, through each site's own embedded player
+**By:** Owner (the goal), Developer (the way). WhatsApp once played shared videos in the chat and stopped. Embeds are what the sites offer for this. Downloading videos or drawing our own player was not considered acceptable.
+
+### 2. Load players without the user's login
+**By:** Developer. WhatsApp Web sends a header that blocks ordinary embeds. A `credentialless` frame is exempt from it. The price: no YouTube Premium, and no private or age-restricted videos. ↗ opens those on their site.
+
+### 3. No custom control bar
+**By:** Owner. A bar of our own below the video was built and rejected as clutter. Each site's own controls are used.
+
+### 4. Controls only while pointing at the video
+**By:** Owner. First, YouTube's window was made taller, so that its controls sat on black bands. Since the controls hide by themselves (0.4.0), the bands were removed (0.5.0).
+
+### 5. No recommended videos on Facebook
+**By:** Developer, asked by the owner to choose between removing them and opening them in a second pop-up. A pause is for looking at the video.
+
+### 6. Show only the video of a post
+**By:** Developer. Instagram, X, Threads and Snapchat embed whole posts. The post is hidden, and Chrome's own video controls are used.
+
+### 7. Which sites
+**By:** Owner (the popular ones), Developer (what works). Left out: TikTok (blocked in India, where this is developed), Dailymotion and Reddit (refused to load, so couldn't be tested), Twitch (doesn't allow embedding in an extension page).
+
+### 8. Remove two response headers inside the player
+**By:** Developer. Facebook, Instagram and Threads forbid themselves to start on their own, and Snapchat's rule for who may embed it leaves out extensions. The headers are removed only in frames that our player page loads.
+
+### 9. Look for a video, don't wait for one
+**By:** Developer, after the review of 0.10.1. A fixed wait sent slow videos to a tab and saved them as "no video". Pages that have a video carry its address from the start.
+
+## The window
+
+### 10. The window always keeps the video's shape
+**By:** Owner. Facebook links don't tell the shape, so the player reports it once the video loads.
+
+### 11. Drag by the video as well as the title bar
+**By:** Owner. This was the hardest part:
+
+| Version | Approach | Result |
+| --- | --- | --- |
+| 0.7.0 | The player reports the pointer's position on the screen | Jitter in Brave on Windows |
+| 0.8.1 | The same, sent faster | Smoother in Chrome, no change in Brave |
+| 0.8.2 | Adds up movements, because Brave falsifies screen positions to prevent fingerprinting | Smooth in Brave on a Mac; still reported as jittery on Windows |
+| 0.9.0 | A clear layer over the video catches the pointer | The site's controls flickered |
+| 0.9.2 | Back to 0.8.2 | **Current** |
+
+The owner found the layer not worth it. It is kept outside the main branch. Dragging by the title bar is smooth everywhere.
+
+### 12. Several pop-ups are an option, off by default
+**By:** Owner. Only one plays at a time. The owner reviewed and kept the additions: free placement, click to front, no copies, and closing all with `Shift`+`Esc`.
+
+### 13. Chatting comes first
+**By:** Developer, after the review; confirmed by the owner. Pop-ups open above the message box, typing returns to the chat, and `Esc` belongs to WhatsApp while typing (0.11.0).
+
+## History
+
+### 14. One row per link per day, and no count
+**By:** Owner (merge repeats), Developer (no count). "Opened 3×" doesn't help to find a link and takes space from the title. Chat names are kept, because who shared a link is how people look for it.
+
+### 15. A click on a video in the panel plays it
+**By:** Developer. It used to open a tab, which is what the extension exists to avoid.
+
+### 16. Titles without login, and only for the supported sites
+**By:** Developer, after the review. Facebook titles were once looked up with the user's login. It brought nothing: videos that need it can't play here. Titles for every website would need access to every website.
+
+### 17. The background script is the only writer of the history
+**By:** Developer. The panel used to write whole lists, and Undo could delete a link opened meanwhile.
+
+## The project
+
+### 18. Keep WhatsApp's notice off the extension's error page
+**By:** Developer, because the owner wants that page clean. Chrome blames the script that adds a frame for a harmless notice about WhatsApp's own page. `insert-node.js` and `page-hook.js` carry a different name for that reason. The price: their own errors would be hidden too, so they stay tiny.
+
+### 19. Leave YouTube's own title alone
+**By:** Developer, confirmed by the owner. It repeats ours while pointing at the video. Hiding it would alter YouTube's player and could break with any change to it.
+
+### 20. What not to add
+**By:** Developer, proposed in the review. Downloads, accounts, cloud sync, playlists and themes. They bring risk or clutter.
+
+### 21. Nothing is pushed before the owner has tried it
+**By:** Owner, after 0.9.0 went out with flickering controls.

@@ -1,0 +1,33 @@
+# Changelog
+
+The code is in Git from 0.8.0 on. Earlier versions are listed from memory of the development and can't be restored.
+
+## 2026-12-24
+
+- **0.11.1** Only real links are saved. Five permissions fewer. Safe CSV export.
+- **0.11.0** Pop-ups open above the message box. Typing and `Esc` stay with the chat. Undo keeps links opened meanwhile. Slow videos play. Titles are looked up without login.
+- **0.10.1** Missing titles are filled in. The list no longer scrolls sideways.
+- **0.10.0** New panel and settings. A click on a video plays it. Enlarge button. Repeated links become one row per day.
+- **0.9.2** Back to dragging without a layer.
+- **0.9.1** Fixed the flicker of 0.9.0. Never published.
+- **0.9.0** Dragging through a layer over the video. Made the sites' controls flicker.
+- **0.8.2** Dragging no longer uses the position that Brave falsifies.
+
+## 2026-12-23
+
+- **0.8.1** Smoother dragging and resizing.
+- **0.8.0** Several pop-ups at once. First version on GitHub, with the install guide.
+
+## Before Git
+
+- **0.7.1** Titles appear sooner, and in small windows.
+- **0.7.0** Resize from every edge. Drag by the video.
+- **0.6.0** Instagram, X, Threads and Snapchat. Much smaller windows. A clean error page.
+- **0.5.2** Facebook videos open in their own shape.
+- **0.5.1** Facebook's recommended videos removed.
+- **0.5.0** No more black bands around YouTube videos.
+- **0.4.0** Controls and title bar only while pointing at the video.
+- **0.3.3** Fewer browser warnings.
+- **0.3.2** Facebook starts by itself, with sound.
+- **0.3.1** WhatsApp tabs already open reconnect after an update.
+- **0.3.0** First full design, with the sites' logos. YouTube, Facebook, Vimeo and Loom.
