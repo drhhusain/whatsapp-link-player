@@ -63,7 +63,8 @@ Click **Remove** on the Link Player card in `chrome://extensions`. This also del
 - **Resize:** drag any edge or corner. The window keeps its shape, so the video always fits. The smallest size is 160×90, or 90×160 for tall videos. Size and position are remembered, separately for wide, square and tall videos. The window takes each video's own shape once it loads.
 - **Enlarge:** click ⤢ in the title bar, or double-click the bar. The same restores it. Narrow windows have only the double-click.
 - **Plays at once, with sound**, on every site.
-- **Close:** ✕ or `Esc`. The ↗ button opens the video on its own site.
+- **Stays out of the way:** it opens above the message box, and after you click a video, typing goes on in the chat.
+- **Close:** ✕, or `Esc`. While you're typing or searching in WhatsApp, `Esc` belongs to WhatsApp, unless you're pointing at the pop-up. The ↗ button opens the video on its own site.
 - `Ctrl`-click or `⌘`-click a link to open it in a tab without the player.
 
 While a video plays you see only the video. The title bar shows while the pointer is over the window, and the video's controls show while it is over the player. Both go as soon as the pointer leaves, even when the video is paused. Facebook's recommended videos are removed.
@@ -101,13 +102,19 @@ Click the extension's toolbar icon.
 | Permission | Why |
 | --- | --- |
 | `web.whatsapp.com` | Runs the player on WhatsApp Web, and lets **Play in WhatsApp** find your tab. |
-| `youtube.com`, `vimeo.com`, `loom.com`, `publish.x.com` | Looks up video titles through each site's public oEmbed endpoint. |
+| `youtube.com`, `vimeo.com`, `loom.com`, `publish.x.com` | Looks up video titles through each site's public oEmbed endpoint. See [Privacy](#privacy). |
 | `instagram.com`, `threads.com`, `threads.net`, `snapchat.com`, `platform.twitter.com` | Reads video titles, follows Instagram and Snapchat short links, and shows only the video in each site's embed. |
-| `facebook.com`, `fb.watch` | Reads video titles and follows Facebook short links to the video. This uses your Facebook login, so short links to friends-only videos still resolve. Nothing else is read. |
+| `facebook.com`, `fb.watch` | Reads video titles and follows Facebook short links to the video. |
 | `declarativeNetRequestWithHostAccess` | Removes two headers, only inside this extension's player window: the one that stops Facebook, Instagram and Threads from starting by themselves, and the one that stops Snapchat's embed from loading in an extension page. |
 | `favicon` | Shows site icons in the history from Chrome's own icon cache. No request leaves your computer. |
 | `scripting` | Attaches the player to WhatsApp Web tabs that were already open when the extension was installed, updated or switched on. |
-| `storage` | Keeps settings and history on this computer only (up to 500 links). Nothing is sent anywhere. |
+| `storage` | Keeps settings and history on this computer (up to 500 links). |
+
+## Privacy
+
+- **Your history stays on this computer.** The list of links, chat names and times isn't sent anywhere.
+- **Titles come from the video's own site.** To show a title, the extension asks YouTube, Facebook or whichever site the video is on about that link, without your login. That also happens for videos already in the list that have no title yet, but not while **Save links I open** is off.
+- **Playing a video loads it from its site**, also without your login.
 
 ## How it works
 

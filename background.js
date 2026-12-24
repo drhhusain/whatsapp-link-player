@@ -106,12 +106,15 @@ function mergeRepeats(history) {
 // Links saved by an early version, or while offline, have no title. One at a time, so that a
 // site doesn't get dozens of requests at once.
 async function fillTitles() {
-  const { history = [] } = await chrome.storage.local.get("history");
-  const urls = new Set(history.filter((e) => !e.title && toEmbed(e.url)).map((e) => e.url));
+  const { history = [], ...stored } = await chrome.storage.local.get(["history", "settings", "enabled"]);
+  if (!readSettings(stored).keepHistory || !navigator.onLine) return;
+  // Some videos never give a title (deleted, private): ask once more each day, not at every start.
+  const isDue = (e) => !e.title && toEmbed(e.url) && !(Date.now() - e.askedAt < 864e5);
+  const urls = new Set(history.filter(isDue).map((e) => e.url));
   for (const url of urls) {
     const provider = toEmbed(url).provider;
     const meta = await getMeta(url);
-    await updateHistory((h) => h.map((e) => (e.url === url && !e.title ? { ...e, provider, ...meta } : e)));
+    await updateHistory((h) => h.map((e) => (e.url === url && !e.title ? { ...e, provider, askedAt: Date.now(), ...meta } : e)));
   }
 }
 
@@ -128,14 +131,28 @@ async function logEntry(entry) {
 }
 
 // A post that turned out to have no playable video: open it normally, and list it as a link.
-async function openWithoutVideo(url, sender) {
+async function openWithoutVideo({ url, certain }, sender) {
   if (!/^https?:/.test(url)) return;
   await chrome.tabs.create({
     url,
     ...(sender.tab && { windowId: sender.tab.windowId, index: sender.tab.index + 1, openerTabId: sender.tab.id }),
   });
-  await updateHistory((h) => h.map((e) => (e.url === url ? { ...e, played: false, video: false } : e)));
+  if (certain) await updateHistory((h) => h.map((e) => (e.url === url ? { ...e, played: false, video: false } : e)));
 }
+
+// A video that was once taken for a post without one.
+const markPlayed = (url) =>
+  updateHistory((h) =>
+    h.some((e) => e.url === url && e.video === false) &&
+    h.map((e) => (e.url === url ? { ...e, played: true, video: undefined } : e)));
+
+// The panel's changes. They go through here too, so that they and a link opened at the same
+// moment can't overwrite each other. `rows` are history entries.
+const isSameRow = (a) => (b) => a.at === b.at && a.url === b.url;
+const deleteRows = (rows) => updateHistory((h) => h.filter((e) => !rows.some(isSameRow(e))));
+const restoreRows = (rows) =>
+  updateHistory((h) =>
+    mergeRepeats([...h, ...rows.filter((e) => !h.some(isSameRow(e)))].sort((a, b) => b.at - a.at)));
 
 // ---------- titles ----------
 
@@ -150,8 +167,8 @@ async function getJson(url) {
 
 // A page's <head>, which has its title and address tags. The rest can be megabytes and take
 // seconds, so it isn't downloaded.
-async function getHead(url, credentials) {
-  const res = await fetch(url, { credentials, signal: AbortSignal.timeout(LOOKUP_MS) });
+async function getHead(url) {
+  const res = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(LOOKUP_MS) });
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let html = "";
   while (!html.includes("</head>")) {
@@ -227,10 +244,10 @@ async function fetchMeta(url) {
     data = post && { title: postText(post.html) || `Post by ${post.author_name}`, author_name: post.author_name };
   } else if (embed.provider !== "Facebook") {
     // Instagram, Threads and Snapchat describe the post in the page's own tags.
-    data = describePost((await getHead(url, "omit")).html);
+    data = describePost((await getHead(url)).html);
   } else {
     // Facebook's oEmbed needs an app token; the page's own tags carry the title.
-    const { html } = await getHead(url, "include");
+    const { html } = await getHead(new URL(embed.src).searchParams.get("href")); // without tracking codes
     data = { title: cleanFacebookTitle(readTag(html, "property", "og:title")) };
   }
   if (!data?.title) return null;
@@ -259,11 +276,11 @@ function getMeta(url) {
 const SHORT_HOSTS = /^(fb\.watch|(www\.|m\.|web\.)?facebook\.com|(www\.)?instagram\.com|(www\.)?snapchat\.com)$/;
 
 // fb.watch/…, facebook.com/share/…, instagram.com/share/… and snapchat.com/t/… only redirect.
-// Follow them (with your login on that site, so friends-only links resolve too) and find a
-// playable video URL.
+// Follow them and find a playable video URL. Without your login, like the player: a video that
+// needs it wouldn't play in the pop-up anyway.
 async function resolveShortLink(url) {
   if (!SHORT_HOSTS.test(new URL(url).hostname)) return null;
-  const { url: finalUrl, html } = await getHead(url, "include");
+  const { url: finalUrl, html } = await getHead(url);
 
   const candidates = [finalUrl];
   const next = new URL(finalUrl).searchParams.get("next"); // login wall keeps the target here
@@ -289,13 +306,21 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     chrome.tabs.getZoom(sender.tab.id).then(reply, () => reply(1));
     return true;
   }
+  if ((msg?.type === "delete" || msg?.type === "restore") && Array.isArray(msg.rows)) {
+    (msg.type === "delete" ? deleteRows : restoreRows)(msg.rows).then(() => reply(true));
+    return true;
+  }
   if (!msg || typeof msg.url !== "string") return;
   if (msg.type === "log" && msg.entry) {
     logEntry({ ...msg.entry, url: msg.url });
     return;
   }
   if (msg.type === "no-video") {
-    openWithoutVideo(msg.url, sender).catch(() => {});
+    openWithoutVideo(msg, sender).catch(() => {});
+    return;
+  }
+  if (msg.type === "played") {
+    markPlayed(msg.url);
     return;
   }
   const job = msg.type === "resolve" ? resolveShortLink(msg.url)

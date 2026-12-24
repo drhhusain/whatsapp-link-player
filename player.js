@@ -17,7 +17,7 @@
     document.body.appendChild(frame);
     // Relay between content.js and the player's scripts (player-*.js).
     const FROM_PLAYER = [
-      "wlp:ready", "wlp:playing", "wlp:press", "wlp:escape", "wlp:hover", "wlp:shape", "wlp:no-video",
+      "wlp:ready", "wlp:playing", "wlp:press", "wlp:clicked", "wlp:escape", "wlp:hover", "wlp:shape", "wlp:no-video",
     ];
     const TO_PLAYER = ["wlp:pause", "wlp:play", "wlp:pointer-outside", "wlp:drag-over"];
     window.addEventListener("message", (e) => {

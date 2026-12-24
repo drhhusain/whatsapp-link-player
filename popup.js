@@ -206,7 +206,9 @@ function render() {
 
 // ---------- actions ----------
 
-const saveHistory = (next) => chrome.storage.local.set({ history: next });
+// background.js changes the list, so that a link opened at the same moment isn't lost.
+const removeRows = (rows) => chrome.runtime.sendMessage({ type: "delete", rows });
+const restoreRows = (rows) => chrome.runtime.sendMessage({ type: "restore", rows });
 
 function showToast(text, undoFn) {
   clearTimeout(toastTimer);
@@ -237,9 +239,8 @@ async function copyLink(url) {
 }
 
 function deleteEntry(h) {
-  const before = history;
-  saveHistory(history.filter((x) => x !== h && !(x.id && x.id === h.id)));
-  showToast("Link deleted", () => saveHistory(before));
+  removeRows([h]);
+  showToast("Link deleted", () => restoreRows([h]));
 }
 
 async function playInWhatsApp(url) {
@@ -291,10 +292,10 @@ $("confirm-no").addEventListener("click", () => {
   $("clear").focus();
 });
 $("confirm-yes").addEventListener("click", () => {
-  const before = history;
-  saveHistory([]);
+  const rows = history;
+  removeRows(rows);
   setConfirming(false);
-  showToast("History cleared", () => saveHistory(before));
+  showToast("History cleared", () => restoreRows(rows));
 });
 
 // ---------- filter and search ----------

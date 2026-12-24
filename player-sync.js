@@ -51,6 +51,17 @@
   }, true);
 
   window.addEventListener("pointerdown", () => report("wlp:press"), true);
+  // Tells content.js that the keyboard can go back to the chat. Not when the click opened a menu,
+  // which would close, or was on Chrome's own controls along the bottom, which have one too.
+  const MENUS = '[aria-haspopup], [role^="menu"], [role="dialog"], [role="listbox"], [role="option"], select, input';
+  window.addEventListener("pointerup", (e) => {
+    if (document.fullscreenElement) return;
+    const path = e.composedPath().filter((el) => el instanceof Element);
+    if (path.some((el) => el.matches(MENUS))) return;
+    if (path[0] instanceof HTMLVideoElement && path[0].controls && e.clientY > window.innerHeight - 75) return;
+    setTimeout(() => document.fullscreenElement || report("wlp:clicked"), 0); // after the click itself
+  }, true);
+
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !document.fullscreenElement) report("wlp:escape", { all: e.shiftKey });
   }, true);

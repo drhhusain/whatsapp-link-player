@@ -256,20 +256,43 @@
     };
   }
 
+  // WhatsApp's message box and Send button, or null when no chat is open.
+  function messageBar() {
+    const r = document.querySelector("#main footer")?.getBoundingClientRect();
+    return r?.height && r.top > window.innerHeight / 2 ? r : null;
+  }
+
+  // Moves a window that would open over the message bar up, and makes it smaller if it must.
+  function aboveMessageBar(rect, layout) {
+    const bar = messageBar();
+    const covers = (r) => bar && r.top + heightFor(layout, r.width) > bar.top && r.left + r.width > bar.left && r.left < bar.right;
+    if (!covers(rect)) return rect;
+    const room = bar.top - GAP - MARGIN;
+    const width = fitWidth(layout, Math.min(rect.width, (room - BAR_HEIGHT) / layout.ratio));
+    return {
+      width,
+      left: rect.left + (rect.width - width), // the right edge stays
+      top: Math.max(MARGIN, Math.min(rect.top, bar.top - GAP - heightFor(layout, width))),
+    };
+  }
+
   function defaultRect(layout) {
     const width = fitWidth(layout, layout.defaultWidth);
-    return {
+    return aboveMessageBar({
       width,
       left: window.innerWidth - width - 24,
       top: window.innerHeight - heightFor(layout, width) - 24,
-    };
+    }, layout);
   }
 
   // Where a new pop-up goes: as near to `rect` as it can without covering another one, smaller
   // if that's what it takes, or stepped off the front one when the screen is full.
   function freeSpot(rect, layout, others) {
+    rect = aboveMessageBar(rect, layout);
     if (!others.length) return rect;
     const boxes = others.map((p) => p.box());
+    const bar = messageBar();
+    if (bar) boxes.unshift({ left: bar.left, top: bar.top - GAP, right: bar.right, bottom: bar.bottom });
     for (const scale of [1, 0.8, 0.6]) {
       const spot = freeSpotOfWidth(fitWidth(layout, rect.width * scale), rect, layout, boxes);
       if (spot) return spot;
@@ -339,8 +362,26 @@
   }
   const closeFront = (all) => (all ? closeAll() : closePopup(popups.at(-1)));
 
+  const isTextField = (el) => Boolean(el?.isContentEditable || el?.matches?.("input, textarea"));
+
+  // Clicking a video moves the keyboard into its player: the rest of your message would go
+  // there, where letters are shortcuts. Give it back to the field you were typing in.
+  let typingIn = null;
+  document.addEventListener("focusout", (e) => {
+    const intoPopup = !e.relatedTarget || popups.some((p) => p.host === e.relatedTarget);
+    typingIn = isTextField(e.target) && intoPopup ? e.target : null;
+  }, { capture: true, signal: listeners.signal });
+  document.addEventListener("focusin", (e) => {
+    if (!popups.some((p) => p.host === e.target)) typingIn = null;
+  }, { capture: true, signal: listeners.signal });
+  function backToTyping() {
+    if (typingIn?.isConnected && popups.some((p) => p.host === document.activeElement)) typingIn.focus();
+  }
+
   window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || !popups.length) return;
+    // While you're typing or searching, Esc is WhatsApp's, unless you're pointing at a pop-up.
+    if (!e.shiftKey && isTextField(document.activeElement) && !popups.some((p) => p.isPointedAt())) return;
     // Otherwise the same key press would also close the WhatsApp chat.
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -397,7 +438,7 @@
       void chrome.runtime.lastError;
       if (!popups.includes(popup)) return;
       const resolved = finalUrl ? toEmbed(finalUrl) : null;
-      if (!resolved || resolved.needsResolve) return openInTab(popup);
+      if (!resolved || resolved.needsResolve) return openInTab(popup, false);
       const same = popups.find((p) => p.src === resolved.src);
       if (!same) return popup.load(resolved);
       closePopup(popup);
@@ -414,9 +455,10 @@
   }
 
   // The link turned out to have no video the pop-up can play: do what WhatsApp would have done.
-  function openInTab(popup) {
+  // `certain` is false when it only took too long: the list then keeps it as a video.
+  function openInTab(popup, certain) {
     closePopup(popup);
-    if (isAttached()) chrome.runtime.sendMessage({ type: "no-video", url: popup.url }).catch(() => {});
+    if (isAttached()) chrome.runtime.sendMessage({ type: "no-video", url: popup.url, certain }).catch(() => {});
   }
 
   function createPopup(embed, url) {
@@ -460,6 +502,7 @@
     openLink.addEventListener("click", () => closePopup(popup));
     root.querySelector(".close").addEventListener("click", (e) => (e.shiftKey ? closeAll() : closePopup(popup)));
     win.addEventListener("pointerdown", () => raise(popup), true);
+    win.addEventListener("mousedown", (e) => e.preventDefault()); // keeps the keyboard in the chat
 
     const popup = {
       host,
@@ -479,6 +522,7 @@
       send: (message) => popup.src && iframe.contentWindow.postMessage(message, "*"),
       frameWindow: () => iframe.contentWindow,
       setZIndex: (z) => { win.style.zIndex = z; },
+      isPointedAt: () => win.matches(":hover") || win.classList.contains("hovered"),
       isPointerInside: () => win.classList.contains("hovered"),
       isVideoDragged: () => videoDrag !== null,
       onPageDragMove,
@@ -548,6 +592,7 @@
 
     let restoreRect = null; // set while enlarged by double-click
     let wasPlacedByHand = false;
+    let hasPlayed = false;
     function useLayout(next) {
       layout = next;
       restoreRect = null;
@@ -572,7 +617,11 @@
           if (turn !== popup) popup.send("wlp:pause");
           return;
         case "wlp:playing":
+          if (!hasPlayed && isAttached()) chrome.runtime.sendMessage({ type: "played", url }).catch(() => {});
+          hasPlayed = true;
           return giveTurn(popup);
+        case "wlp:clicked":
+          return backToTyping();
         case "wlp:press":
           return raise(popup);
         case "wlp:escape":
@@ -583,7 +632,7 @@
         case "wlp:drag":
           return onVideoDrag(message);
         case "wlp:no-video":
-          return openInTab(popup);
+          return openInTab(popup, message.certain === true);
         case "wlp:shape": {
           const ratio = Number(message.ratio);
           if (ratio > 0.3 && ratio < 3 && Math.abs(ratio - layout.ratio) >= 0.01) useLayout(layoutFor(ratio));
