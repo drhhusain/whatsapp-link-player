@@ -243,9 +243,34 @@ function deleteEntry(h) {
   showToast("Link deleted", () => restoreRows([h]));
 }
 
+// A video known to play only on Instagram goes straight to its private window. That one opens
+// behind, because this panel closes when it loses the focus, and the window's sound needs the
+// click that was made here (see private-player.js).
+const PRIVATE_READY_MS = 3000;
+async function playPrivately(url) {
+  const src = toEmbed(url)?.src;
+  if (!src) return false;
+  let onReady;
+  const ready = new Promise((resolve) => {
+    onReady = (msg, sender) => {
+      if (msg?.type === "private-ready") resolve(sender.tab?.id);
+    };
+    chrome.runtime.onMessage.addListener(onReady);
+    setTimeout(resolve, PRIVATE_READY_MS);
+  });
+  const opened = await chrome.runtime.sendMessage({ type: "show-private", url, src, from: whatsappTab.id });
+  if (opened?.tabId) {
+    if ((await ready) === opened.tabId) chrome.tabs.sendMessage(opened.tabId, { type: "sound" }).catch(() => {});
+    await chrome.runtime.sendMessage({ type: "private-show", tabId: opened.tabId });
+  }
+  chrome.runtime.onMessage.removeListener(onReady);
+  return Boolean(opened);
+}
+
 async function playInWhatsApp(url) {
   if (!whatsappTab) return;
   try {
+    if (await playPrivately(url)) return window.close();
     await chrome.runtime.sendMessage({ type: "attach" }); // in case that tab has no live player
     await chrome.tabs.sendMessage(whatsappTab.id, { type: "play", url });
     await chrome.tabs.update(whatsappTab.id, { active: true });

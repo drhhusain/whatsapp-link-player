@@ -128,10 +128,8 @@
     if (msg?.type === "private-ready" && navigator.userActivation.isActive) {
       chrome.runtime.sendMessage({ type: "private-click", tabId: msg.tabId }).catch(() => {});
     }
-    if (msg?.type === "hold") { // a video in a private window started
-      holdAll();
-      privateStack.refresh();
-    }
+    if (msg?.type === "hold") holdAll(); // a video in a private window started
+    if (msg?.type === "private-state") privateStack.setState(msg.tabId, msg.state);
     if (msg?.type === "private-windows") privateStack.setCount(msg.count);
     // "Play" from the history panel.
     if (msg?.type !== "play" || typeof msg.url !== "string") return;
@@ -442,13 +440,14 @@
     chrome.runtime.sendMessage({ type: "zoom" }).then((zoom) => { pageZoom = zoom || 1; }, () => {});
   }
 
-  // A video that already has a private window goes there. Otherwise it opens in a pop-up.
+  // A video known to play only on Instagram goes straight to its private window. Any other opens
+  // in a pop-up, where it may turn out to be one ("wlp:blocked").
   function openPlayer(embed, url) {
-    whenNotPrivate(embed, () => openPopup(embed, url));
+    whenNotPrivate(embed, url, () => openPopup(embed, url));
   }
-  function whenNotPrivate(embed, open, shown) {
-    if (!embed.src || embed.provider !== "Instagram" || !privateStack.count()) return open();
-    chrome.runtime.sendMessage({ type: "show-private", url: embed.src }, (isShown) => {
+  function whenNotPrivate(embed, url, open, shown) {
+    if (!embed.src || embed.provider !== "Instagram") return open();
+    chrome.runtime.sendMessage({ type: "show-private", url, src: embed.src }, (isShown) => {
       if (chrome.runtime.lastError || !isShown) open();
       else shown?.();
     });
@@ -476,7 +475,7 @@
       const resolved = finalUrl ? toEmbed(finalUrl) : null;
       if (!resolved || resolved.needsResolve) return openInTab(popup, false);
       const same = popups.find((p) => p.src === resolved.src);
-      if (!same) return whenNotPrivate(resolved, () => popup.load(resolved), () => closePopup(popup));
+      if (!same) return whenNotPrivate(resolved, url, () => popup.load(resolved), () => closePopup(popup));
       closePopup(popup);
       showAgain(same);
     });
@@ -502,10 +501,20 @@
     if (isAttached()) chrome.runtime.sendMessage({ type: "no-video", url: popup.url, certain }).catch(() => {});
   }
 
+  // The video turned out to play only on Instagram. If it can't open there now, the pop-up shows
+  // its cover and a button.
+  function openBlocked(popup, ratio) {
+    if (!isAttached()) return popup.send("wlp:offer");
+    chrome.runtime.sendMessage({ type: "blocked", url: popup.url, src: popup.src, ratio }, (opened) => {
+      if (!chrome.runtime.lastError && opened) closePopup(popup);
+      else popup.send("wlp:offer");
+    });
+  }
+
   // A blocked video's button. Without the browser's permission, the pop-up asks for it instead.
-  function watchPrivately(popup) {
+  function watchPrivately(popup, ratio) {
     if (!isAttached()) return;
-    chrome.runtime.sendMessage({ type: "watch-private", url: popup.src }, (opened) => {
+    chrome.runtime.sendMessage({ type: "watch-private", url: popup.src, ratio }, (opened) => {
       if (chrome.runtime.lastError) return;
       if (opened) closePopup(popup);
       else popup.send("wlp:private-off");
@@ -685,11 +694,10 @@
           return;
         case "wlp:drag":
           return onVideoDrag(message);
-        case "wlp:blocked": // still a video for the history, which once listed these as links
-          if (isAttached()) chrome.runtime.sendMessage({ type: "played", url }).catch(() => {});
-          return;
+        case "wlp:blocked":
+          return openBlocked(popup, message.ratio);
         case "wlp:watch-private":
-          return watchPrivately(popup);
+          return watchPrivately(popup, message.ratio);
         case "wlp:browser-settings":
           if (isAttached()) chrome.runtime.sendMessage({ type: "browser-settings" }).catch(() => {});
           return;

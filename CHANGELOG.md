@@ -4,6 +4,11 @@ The code is in Git from 0.8.0 on. Earlier versions are listed from memory of the
 
 ## 2026-12-26
 
+- **0.14.0** Blocked videos open by themselves, and their windows fit.
+  - With **Allow in Incognito** on, a video that Instagram blocks goes to its private window without asking. The first time, a pop-up shows for a moment. From then on, in the chat and in the panel's list, the window opens straight away.
+  - Private windows and their cards in the pile have their video's shape from the start. After resizing one, it returns to that shape as you let go.
+  - The size is remembered for tall, wide and square videos, and new windows open next to the others.
+  - The pile shows a video's picture once it has loaded, and a glass shine until then. The picture changes only when the video stops.
 - **0.13.0** The private windows are easier to handle.
   - A small pile of stills takes the place of the bubble. Pointing at it spreads the stills out into a tray, each in its video's own shape. Click one to go to its window, or ✕ to close it. **Show all** and **Close all** do it for all of them.
   - The windows are no longer lost when the extension is reloaded or updated. The pile shows them again, and they still take turns.

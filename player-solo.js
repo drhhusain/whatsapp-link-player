@@ -42,9 +42,32 @@
     root.setAttribute("data-wlp-solo", "");
   }
 
+  const report = (message) => window.parent.postMessage(message, location.ancestorOrigins[0]);
+  // The video's height / width. The page data has it before any picture has loaded.
+  function ratioOf(cover) {
+    const [, height, width] = root.innerHTML.match(/dimensions\\*":\{\\*"height\\*":(\d+),\\*"width\\*":(\d+)/) || [];
+    if (width > 0) return height / width;
+    return cover.naturalWidth ? cover.naturalHeight / cover.naturalWidth : 0;
+  }
+
+  // content.js opens the video in a private window and closes this pop-up. If it can't, it asks
+  // for the cover with the button.
+  const OFFER_ANYWAY_MS = 4000;
+  function reportBlocked(cover) {
+    let isShown = false;
+    const show = () => {
+      if (!isShown) showBlocked(cover);
+      isShown = true;
+    };
+    window.addEventListener("message", (e) => {
+      if (e.source === window.parent && e.data === "wlp:offer") show();
+    });
+    setTimeout(show, OFFER_ANYWAY_MS);
+    report({ type: "wlp:blocked", ratio: ratioOf(cover) });
+  }
+
   function showBlocked(cover) {
     fillWith(cover);
-    const report = (message) => window.parent.postMessage(message, location.ancestorOrigins[0]);
     const notice = document.createElement("div");
     notice.setAttribute("data-wlp-notice", "");
     document.body.append(notice);
@@ -57,7 +80,8 @@
       onButton = action;
     }
     say("Instagram doesn't let this video play on other sites.", "Watch in a private window",
-      "No account needed. Not saved in your browser history.", () => report({ type: "wlp:watch-private" }));
+      "No account needed. Not saved in your browser history.", () =>
+        report({ type: "wlp:watch-private", ratio: ratioOf(cover) }));
     // content.js answers this when the browser doesn't let the extension into private windows.
     window.addEventListener("message", (e) => {
       if (e.source !== window.parent || e.data !== "wlp:private-off") return;
@@ -71,9 +95,7 @@
       e.stopImmediatePropagation();
       if (e.isTrusted && e.target.closest?.("[data-wlp-notice] button")) onButton();
     }, true);
-    report({ type: "wlp:blocked" });
-    const reportShape = () =>
-      cover.naturalWidth && report({ type: "wlp:shape", ratio: cover.naturalHeight / cover.naturalWidth });
+    const reportShape = () => ratioOf(cover) && report({ type: "wlp:shape", ratio: ratioOf(cover) });
     cover.addEventListener("load", reportShape);
     reportShape();
   }
@@ -111,7 +133,7 @@
     const cover = blockedCover();
     if (cover) {
       clearInterval(timer);
-      return showBlocked(cover);
+      return reportBlocked(cover);
     }
     const now = Date.now();
     const loaded = document.readyState === "complete" && document.body.innerText.trim() && now - changedAt > QUIET_MS;

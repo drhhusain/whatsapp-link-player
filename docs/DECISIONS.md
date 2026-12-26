@@ -92,7 +92,7 @@ The owner found the layer not worth it. It is kept outside the main branch. Drag
 **By:** Owner (stay in the pop-up, never send people to Instagram), Developer (don't get around the block). Instagram leaves the video out of the embed when copyright limits it to Instagram. The form of the link makes no difference: eight were tried. Its full page refuses to load inside other pages. Playing the video anyway would mean defeating that block. A small Instagram window was built and dropped, because not everyone has an account. Decision 24 adds a way to watch them after all.
 
 ### 24. A private window for blocked Instagram videos, on request
-**By:** Owner. The window shows Instagram's own page, where the video is allowed to play, so nothing is bypassed. Private, so that the video stays out of the browser history and away from your own login. It opens only from a button, because a window that appears by itself is what the extension exists to avoid.
+**By:** Owner. Opening on request was replaced by decision 36. The window shows Instagram's own page, where the video is allowed to play, so nothing is bypassed. Private, so that the video stays out of the browser history and away from your own login. It opens only from a button, because a window that appears by itself is what the extension exists to avoid.
 
 ### 25. A button to the browser's settings, not a switch
 **By:** Owner. Only the user can allow an extension in private windows. A switch in our panel would pretend to change it.
@@ -113,7 +113,7 @@ The owner found the layer not worth it. It is kept outside the main branch. Drag
 **By:** Owner (they must not get lost), Developer (how). Chrome forgets the extension's list of windows when it restarts. Closing them would interrupt a video. Instead, the windows are recognized by a mark in their page, so nothing about them has to be stored.
 
 ### 31. Stills instead of a text list
-**By:** Owner. A picture is recognized faster than a title. Each still is the frame its video is at. It's taken by the window itself, when the tray opens, and kept nowhere.
+**By:** Owner. A picture is recognized faster than a title. Each still is the frame its video is at. It's taken by the window itself and not stored on disk.
 
 ### 32. A pile of the stills instead of the bubble
 **By:** Owner (the bubble no longer fitted), Developer (the pile). This replaces the bubble of decision 27. The bubble was made to carry a message; since the tray shows the videos themselves, it was a second object that said less. Now one object folds and unfolds, and the pile already shows what's in it. It lies still, because constant motion beside a chat disturbs. It moves when there is news, and when you come back to WhatsApp, which is when you may be looking for a window. Green is only for playing, so the number is dark. ✕ is on the left, because the pointer comes from the right.
@@ -123,3 +123,14 @@ The owner found the layer not worth it. It is kept outside the main branch. Drag
 
 ### 34. The tray's buttons above the stills
 **By:** Owner. The tray opens around the pile: down for the stills, up for the buttons. So the stills stay level with the pile, and the pile sits lower by the height of the buttons. Close all is at the far end from the pile. Side by side was tried: a little quicker, but a slip past Show all would close everything, which can't be undone. The tray's width is limited, so the far end is never far.
+
+### 35. Private windows return to the video's shape after a resize
+**By:** Owner (the shape, the memory), Developer (how). A browser window can't be held to a shape while its edge is being pulled; only the system draws it then. So it's put right a moment after the last change. Correcting it during the pull would make the edge fight the mouse.
+
+### 36. Blocked videos open without asking
+**By:** Owner. The click on the link already says that the user wants to see the video, and the browser's permission that private windows are fine. Asking once more added nothing. The button stays for browsers that don't allow it yet. A link doesn't tell that its video is blocked, so the first time a pop-up finds out. The history keeps the answer.
+
+Sound needs the user's click, and Chrome passes one along only one step: from the chat through the background script, or from the panel to the window itself. That's why the panel stays open until the window is ready, and why a video from the list that isn't known yet starts silent.
+
+### 37. One still at the start, one at each stop
+**By:** Owner. Stills were taken whenever the pile looked, so they changed while a video played, which seemed broken. Now the window sends one when it starts and one when it stops, and the pile only asks for those it doesn't have. That's also fewer messages. A play icon on a dark card looked like an error; a shine says that something is coming.

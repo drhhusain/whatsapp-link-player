@@ -20,7 +20,7 @@
       "wlp:ready", "wlp:playing", "wlp:press", "wlp:clicked", "wlp:escape", "wlp:hover", "wlp:shape", "wlp:no-video",
       "wlp:blocked", "wlp:watch-private", "wlp:browser-settings",
     ];
-    const TO_PLAYER = ["wlp:pause", "wlp:play", "wlp:pointer-outside", "wlp:drag-over", "wlp:private-off"];
+    const TO_PLAYER = ["wlp:pause", "wlp:play", "wlp:pointer-outside", "wlp:drag-over", "wlp:offer", "wlp:private-off"];
     window.addEventListener("message", (e) => {
       if (e.source === window.parent && TO_PLAYER.includes(e.data)) {
         frame.contentWindow.postMessage(e.data, "*"); // "*": see content.js

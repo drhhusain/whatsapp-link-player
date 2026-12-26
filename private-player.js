@@ -54,6 +54,19 @@
     }, { signal });
     turnSoundOn();
     showHint();
+    video.addEventListener("loadedmetadata", reportShape, { signal });
+    reportShape();
+    video.addEventListener("loadeddata", takeFirstStill, { signal });
+    video.addEventListener("timeupdate", takeFirstStill, { signal });
+    video.addEventListener("pause", onPause, { signal });
+    if (tookOver) takeStill();
+    else takeFirstStill();
+  }
+
+  // background.js gives the window this shape.
+  function reportShape() {
+    if (!video.videoWidth || !chrome.runtime?.id) return;
+    chrome.runtime.sendMessage({ type: "private-shape", ratio: video.videoHeight / video.videoWidth }).catch(() => {});
   }
 
   // Only one video plays at a time, here, in the other private windows and in the pop-ups.
@@ -67,7 +80,7 @@
   let resumedAt = 0;
 
   function onMessage(msg, _sender, reply) {
-    if (msg?.type === "describe") return reply(describe());
+    if (msg?.type === "describe") return reply({ ...describe(), ...(msg.withStill && { still }) });
     if (msg?.type === "sound") return turnSoundOn();
     if (msg?.type !== "hold") return;
     if (!isHeld()) root.setAttribute(HELD, !video || !video.paused ? "resumes" : "paused");
@@ -78,6 +91,7 @@
     if (e.target !== video) return;
     if (isHeld() && !document.hasFocus()) return video.pause(); // Instagram's own code, not the user
     root.removeAttribute(HELD);
+    reportState();
     if (chrome.runtime?.id) chrome.runtime.sendMessage({ type: "private-playing" }).catch(() => {});
   }, onPage);
   // Going to a window that was held plays it. One the user paused stays paused.
@@ -102,21 +116,60 @@
   }
   chrome.runtime.sendMessage({ type: "private-ready" }).catch(() => {});
 
-  // For the pile's list: the picture the video is at, small, and its shape.
+  // ---------- for the pile on WhatsApp ----------
+
+  // One still when the video starts, and one each time it stops. None in between: a picture that
+  // changes while you look at the pile seems broken.
   const STILL_PX = 320;
-  function describe() {
-    const { videoWidth: width = 0, videoHeight: height = 0 } = video || {};
-    const about = { title: document.title, playing: Boolean(video && !video.paused), ratio: width ? height / width : 0 };
-    if (!width || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return about;
+  const BLACK = 16; // of 255. Many videos fade in from black, so the first still waits for a picture,
+  const LATEST_S = 2; // but not for longer than this
+  const PAUSE_SETTLES_MS = 150; // turning the sound on can stop a video for a moment
+  let still = "";
+  let hasFailed = false; // there won't be one
+
+  const describe = () => ({
+    title: document.title,
+    playing: Boolean(video && !video.paused),
+    ratio: video?.videoWidth ? video.videoHeight / video.videoWidth : undefined,
+    hasFailed,
+  });
+  function reportState(more) {
+    if (chrome.runtime?.id) chrome.runtime.sendMessage({ type: "private-state", state: { ...describe(), ...more } }).catch(() => {});
+  }
+
+  function draw(longSide) {
+    const scale = longSide / Math.max(video.videoWidth, video.videoHeight);
+    const canvas = Object.assign(document.createElement("canvas"), {
+      width: Math.max(1, video.videoWidth * scale),
+      height: Math.max(1, video.videoHeight * scale),
+    });
+    const context = canvas.getContext("2d");
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return { canvas, context };
+  }
+  function isBlack() {
+    const { canvas, context } = draw(12);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+    return sum / (data.length * 0.75) < BLACK;
+  }
+
+  function takeStill(mayWait = false) {
+    if (!video.videoWidth || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
     try {
-      const scale = STILL_PX / Math.max(width, height);
-      const canvas = Object.assign(document.createElement("canvas"), { width: width * scale, height: height * scale });
-      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-      about.still = canvas.toDataURL("image/jpeg", .75);
+      if (mayWait && isBlack()) return;
+      still = draw(STILL_PX).canvas.toDataURL("image/jpeg", .75);
     } catch {
-      // The browser doesn't let this video be drawn. The list shows a play mark instead.
+      hasFailed = true; // the browser doesn't let this video be drawn
     }
-    return about;
+    reportState({ still });
+  }
+  function takeFirstStill() {
+    if (!still && !hasFailed) takeStill(!video.paused && video.currentTime < LATEST_S);
+  }
+  function onPause() {
+    setTimeout(() => signal.aborted || !video.paused || takeStill(), PAUSE_SETTLES_MS);
   }
 
   function showHint() {
@@ -143,5 +196,10 @@
   const observer = new MutationObserver(check);
   observer.observe(root, { childList: true, subtree: true });
   check();
-  setTimeout(() => video || signal.aborted || root.removeAttribute("data-wlp-wait"), GIVE_UP_MS);
+  setTimeout(() => {
+    if (video || signal.aborted) return;
+    root.removeAttribute("data-wlp-wait");
+    hasFailed = true;
+    reportState();
+  }, GIVE_UP_MS);
 })();

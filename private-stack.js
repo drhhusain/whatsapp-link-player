@@ -32,6 +32,7 @@
       --spring: cubic-bezier(.25,1.25,.4,1); --settle: cubic-bezier(.3,.8,.3,1);
       --tint: rgba(255,255,255,.14); --shine: rgba(255,255,255,.42); --glass: blur(15px) saturate(1.9) brightness(.97);
       --paper: #fff; --shade: rgba(0,0,0,.35); --shade-open: rgba(0,0,0,.22);
+      --blank: linear-gradient(160deg, #e3e7ea, #cfd5da); --gleam: rgba(255,255,255,.75);
       --badge: #17191c; --badge-text: #fff; --button: rgba(66,70,77,.8); --button-hover: rgba(48,51,57,.95);
     }
     /* On a dark chat light would glow, so the glass darkens it instead, and the photos' edges are
@@ -39,6 +40,7 @@
     .place.dark {
       --tint: rgba(20,30,37,.18); --shine: rgba(255,255,255,.11); --glass: blur(15px) saturate(1.8) brightness(.92);
       --paper: #3a474f; --shade: rgba(0,0,0,.6); --shade-open: rgba(0,0,0,.5);
+      --blank: linear-gradient(160deg, #2b3840, #202b32); --gleam: rgba(255,255,255,.13);
       --badge: #e9edef; --badge-text: #111b21; --button: #2a373f; --button-hover: #3a4850;
     }
     .place.leaving { opacity: 0; transition: opacity ${LEAVE_MS}ms; pointer-events: none; }
@@ -75,17 +77,24 @@
     .item.new { animation: wlp-drop 460ms var(--spring); }
     @keyframes wlp-drop { from { opacity: 0; scale: 1.7; } }
     .show {
-      position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; background: #2a2d32; color: #9aa0a6;
+      position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; background: var(--blank);
       border-radius: calc(7px / var(--scale)); box-shadow: 0 0 0 calc(2px / var(--scale)) var(--paper), 0 calc(4px / var(--scale)) calc(14px / var(--scale)) var(--shade);
       transition: border-radius 300ms, box-shadow 200ms;
     }
     .place.open .show { border-radius: 10px; box-shadow: 0 0 0 2px var(--paper), 0 3px 10px var(--shade-open); }
     /* The one pointed at straightens up. */
     .place.open .item:is(:hover, :focus-within) { --turn: 0deg !important; transition: transform 220ms var(--settle); }
-    .show img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 240ms var(--settle); }
+    .show img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 240ms var(--settle), opacity 260ms; }
     .show:hover img { transform: scale(1.06); }
-    .show svg { width: 26px; height: 26px; }
-    .place:not(.open) .show svg { width: 44px; height: 44px; }
+    /* Until its picture is there: quiet glass, with light passing over it now and then. */
+    .show::before {
+      content: ""; position: absolute; inset: 0; transform: translateX(-100%); animation: wlp-shine 2s ease-in-out infinite;
+      background: linear-gradient(105deg, transparent 30%, var(--gleam) 50%, transparent 70%);
+    }
+    @keyframes wlp-shine { 60%, 100% { transform: translateX(100%); } }
+    .item:is(.pictured, .failed) .show::before { animation: none; }
+    .show img { opacity: 0; }
+    .item.pictured .show img { opacity: 1; }
     .show::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
     /* Green means playing, here and in the pile. */
     .item.playing .show { box-shadow: 0 0 0 calc(2px / var(--scale)) #25d366, 0 calc(4px / var(--scale)) calc(14px / var(--scale)) var(--shade); }
@@ -133,7 +142,7 @@
     .all .close-all:hover { background: #c5221f; }
 
     @media (prefers-reduced-motion: reduce) {
-      .place, .ring, .item { animation: none !important; }
+      .place, .ring, .item, .show::before { animation: none !important; }
       .item, .place.open .item, .tray, .place:not(.open) .tray, .tray::before, .show, .show img, .count { transition: opacity 120ms; }
     }
   `;
@@ -148,6 +157,7 @@
     let nudgedAt = 0;
     let shapes = []; // of the listed windows, newest first: { item, ratio }
     const items = new Map(); // tab id -> its element
+    const states = new Map(); // tab id -> { title, playing, ratio, still, hasFailed }, as last reported
     const $ = (selector) => host.shadowRoot.querySelector(selector);
     const isOpen = () => $(".place").classList.contains("open");
 
@@ -198,6 +208,7 @@
       window.removeEventListener("focus", onReturn);
       clearTimeout(timer);
       items.clear();
+      states.clear();
       shapes = [];
       host = null;
       count = 0;
@@ -213,7 +224,6 @@
       $(".place").classList.toggle("open", open);
       $(".pile").setAttribute("aria-expanded", String(open));
       layOut();
-      if (open) refresh();
     }
 
     // Plays an animation once.
@@ -225,7 +235,6 @@
     }
 
     function onReturn() {
-      refresh();
       if (Date.now() - nudgedAt < NUDGE_EVERY_MS) return;
       nudgedAt = Date.now();
       once("nudged");
@@ -313,35 +322,61 @@
 
     async function refresh() {
       if (!host) return;
-      const list = await ask({ type: "private-list" });
+      const stills = [...states].filter(([, state]) => state.still).map(([tabId]) => tabId);
+      const list = await ask({ type: "private-list", stills });
       if (!host || !list) return;
       for (const [tabId, item] of items) {
         if (list.some((w) => w.tabId === tabId)) continue;
         item.remove();
         items.delete(tabId);
+        states.delete(tabId);
       }
-      shapes = list.map((w, i) => {
-        if (!items.has(w.tabId)) items.set(w.tabId, createItem(w.tabId));
-        const item = items.get(w.tabId);
+      list.forEach(({ tabId, ...state }, i) => {
+        if (!items.has(tabId)) items.set(tabId, createItem(tabId));
         const there = $(".items").children[i]; // Tab goes through them in the order they're seen
-        if (there !== item) $(".items").insertBefore(item, there || null);
-        item.classList.toggle("playing", Boolean(w.playing));
-        item.querySelector(".title span").textContent = w.title;
-        item.querySelector(".show").setAttribute("aria-label", `Show ${w.title || "video"}`);
-        const img = item.querySelector("img");
-        if (w.still) img.src = w.still; // while a video loads, its last still stays
-        img.hidden = !img.src;
-        if (w.ratio) item.ratio = Math.min(Math.max(w.ratio, 0.5), 2);
-        return { item, ratio: item.ratio || 16 / 9 };
+        if (there !== items.get(tabId)) $(".items").insertBefore(items.get(tabId), there || null);
+        setState(tabId, { ...state, ...states.get(tabId) }); // what a window reported meanwhile is newer
       });
+      shapes = list.map(({ tabId }) => items.get(tabId)).map((item) => ({ item, ratio: item.ratio || 16 / 9 }));
       layOut();
+    }
+
+    // A window reports this by itself, maybe before the list has it.
+    function setState(tabId, state) {
+      if (!host) return;
+      const before = states.get(tabId);
+      states.set(tabId, { ...before, ...state });
+      const item = items.get(tabId);
+      if (!item) return;
+      const { title, playing, ratio, still, hasFailed } = states.get(tabId);
+      item.classList.toggle("playing", Boolean(playing));
+      item.classList.toggle("failed", Boolean(hasFailed && !still));
+      item.querySelector(".title span").textContent = title;
+      item.querySelector(".show").setAttribute("aria-label", `Show ${title || "video"}`);
+      if (still && item.still !== still) showStill(item, still);
+      const shape = shapes.find((s) => s.item === item);
+      if (ratio) item.ratio = Math.min(Math.max(ratio, 0.5), 2);
+      if (!shape || !item.ratio || shape.ratio === item.ratio) return;
+      shape.ratio = item.ratio;
+      layOut();
+    }
+
+    // Only once it's decoded, or there'd be a blank moment between two pictures.
+    async function showStill(item, still) {
+      item.still = still;
+      const img = item.querySelector("img");
+      const next = Object.assign(new Image(), { src: still, alt: "" });
+      await next.decode().catch(() => {});
+      if (item.still !== still) return;
+      img.src = still;
+      item.classList.add("pictured");
     }
 
     function createItem(tabId) {
       const item = document.createElement("div");
       item.className = "item new";
       item.innerHTML = `
-        <button class="show" type="button">${UI.play}<img alt="" hidden><span class="title"><span></span></span></button>
+        <button class="show" type="button"><img alt=""><span class="title"><span></span></span></button>
         <button class="close" type="button" aria-label="Close this window" title="Close">${UI.close}</button>`;
       item.addEventListener("animationend", () => item.classList.remove("new"));
       item.querySelector(".show").addEventListener("click", () => show(tabId));
@@ -366,7 +401,7 @@
       if (more) once("arrived");
     }
 
-    return { setCount, refresh, remove, count: () => count };
+    return { setCount, setState, remove };
   }
 
   globalThis.__wlp = Object.assign(globalThis.__wlp || {}, { createPrivateStack });

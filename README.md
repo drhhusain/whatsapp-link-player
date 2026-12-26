@@ -4,7 +4,7 @@ A Chrome extension for WhatsApp Web. It plays shared videos in a floating window
 
 - **Videos play in place:** YouTube (videos, Shorts, live, `t=` start times), Instagram (Reels and video posts), Facebook (videos, Reels, short links), X, Threads, Snapchat Spotlight, Vimeo and Loom.
 - **Posts without a playable video** (a text post on X, a photo on Instagram) open in a new tab by themselves after a second or two.
-- **Instagram videos that Instagram blocks on other sites** show their cover and a **Watch in a private window** button. See [Blocked Instagram videos](#blocked-instagram-videos).
+- **Instagram videos that Instagram blocks on other sites** open in a small private window by themselves, once your browser allows it. See [Blocked Instagram videos](#blocked-instagram-videos).
 - **Other links** open in a new tab, as usual.
 - **History:** links you click are saved with the chat they came from and the time, and videos with their title. Click the toolbar icon to see the list.
 
@@ -102,9 +102,9 @@ Click the extension's toolbar icon.
 
 ## Blocked Instagram videos
 
-Instagram lets some videos, often ones with licensed music, play only on Instagram. The pop-up shows their cover and a **Watch in a private window** button. It opens Instagram's page in a small private window and shows only the video. You need no account, and the page isn't saved in your browser history. The link itself stays in this extension's list, like any other. The video starts with sound. If your connection is slow it may start silent; then click it once.
+Instagram lets some videos, often ones with licensed music, play only on Instagram. They open on Instagram's own page, in a small private window that shows only the video. The first time, a pop-up shows for a moment, until Instagram says that the video is blocked. After that the extension knows, and the window opens straight away, from the chat and from the panel's list. You need no account, and the page isn't saved in your browser history. The link itself stays in this extension's list, like any other. The video starts with sound. If your connection is slow it may start silent, and so may a video you open from the list for the first time; then click it once.
 
-While such windows are open, a small **pile of stills** lies at the top right of the chat, with their number if there are several. Point at it to spread them out, each at the frame where you left it:
+While such windows are open, a small **pile of stills** lies at the top right of the chat, with their number if there are several. Point at it to spread them out, each at the frame where you left it (the one that plays shows a frame from its start):
 
 - **Click a still** to go to its window, or ✕ to close it.
 - **Show all** brings them all to the front, and **Close all** closes them.
@@ -112,11 +112,13 @@ While such windows are open, a small **pile of stills** lies at the top right of
 
 With **Open several videos at once** on, each blocked video gets its own window; otherwise the next one replaces the last. Clicking the link of a video that already has a window brings that window forward.
 
+**Resize** a window as you like: when you let go, it takes the video's shape again, so there are no black bars. The next video of that kind (tall, wide or square) opens at the same size.
+
 The windows stay open when the extension is reloaded or updated, and the pile shows them again.
 
 Only one video plays at a time, over the private windows and the pop-ups together. Going to a private window plays its video and pauses the others. A video you paused yourself stays paused.
 
-Your browser has to allow this once:
+Your browser has to allow this once. Until then, the pop-up shows the video's cover and a **Watch in a private window** button that leads you there:
 
 1. In the pop-up or in Settings, click the button that opens the browser's settings.
 2. Turn on **Allow in Incognito** (Brave: **Allow in Private**, Edge: **Allow in InPrivate**).
