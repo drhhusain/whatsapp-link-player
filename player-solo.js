@@ -1,6 +1,7 @@
 // Runs inside Instagram, X, Threads and Snapchat embeds in the pop-up. These embeds are whole
 // posts (author, text, likes, buttons) with a video somewhere in them. Show only the video,
 // with Chrome's own controls, and report posts that have none so the link opens in a tab.
+// A video that Instagram blocks outside Instagram shows its cover and the reason instead.
 (() => {
   if (location.ancestorOrigins[0] !== new URL(chrome.runtime.getURL("")).origin) return;
 
@@ -15,23 +16,56 @@
     return document.documentElement.innerHTML.includes(".mp4");
   }
 
+  // Instagram leaves the video out of the embed when copyright limits it to Instagram itself.
+  // The page data says so, and the cover picture is still there.
+  function blockedCover() {
+    if (location.hostname !== "www.instagram.com" || document.readyState === "loading") return null;
+    const page = document.documentElement.innerHTML;
+    if (!/copyright_blocked\\*":\s*true/.test(page) || page.includes(".mp4")) return null;
+    return document.querySelector("img.EmbeddedMediaImage");
+  }
+
   const root = document.documentElement;
   const startedAt = Date.now();
   let changedAt = startedAt;
   let video = null;
   root.setAttribute("data-wlp-wait", ""); // nothing shows until it's known what the post has
 
-  function showOnly(next) {
-    video = next;
+  // Fills the window with this one element of the post.
+  function fillWith(element) {
     for (const el of document.querySelectorAll("[data-wlp-around]")) el.removeAttribute("data-wlp-around");
-    for (let el = video.parentElement; el && el !== root; el = el.parentElement) {
+    for (let el = element.parentElement; el && el !== root; el = el.parentElement) {
       el.setAttribute("data-wlp-around", "");
     }
-    video.setAttribute("data-wlp-video", "");
-    video.controls = true;
-    video.preload = "auto"; // a video waiting for its turn still shows its first frame and shape
+    element.setAttribute("data-wlp-video", "");
     root.removeAttribute("data-wlp-wait");
     root.setAttribute("data-wlp-solo", "");
+  }
+
+  function showBlocked(cover) {
+    fillWith(cover);
+    const notice = document.createElement("p");
+    notice.setAttribute("data-wlp-notice", "");
+    notice.textContent = "For copyright reasons, Instagram doesn't let this video play outside Instagram.";
+    document.body.append(notice);
+    // The cover is a link to Instagram.
+    window.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+    const report = (message) => window.parent.postMessage(message, location.ancestorOrigins[0]);
+    report({ type: "wlp:blocked" });
+    const reportShape = () =>
+      cover.naturalWidth && report({ type: "wlp:shape", ratio: cover.naturalHeight / cover.naturalWidth });
+    cover.addEventListener("load", reportShape);
+    reportShape();
+  }
+
+  function showOnly(next) {
+    video = next;
+    fillWith(video);
+    video.controls = true;
+    video.preload = "auto"; // a video waiting for its turn still shows its first frame and shape
     // Chrome's controls handle the click. The post's own handler would undo it.
     for (const type of ["click", "dblclick", "pointerdown", "pointerup", "mousedown", "mouseup", "keydown"]) {
       video.addEventListener(type, (e) => e.stopPropagation());
@@ -57,6 +91,11 @@
 
   const timer = setInterval(() => {
     if (video) return clearInterval(timer);
+    const cover = blockedCover();
+    if (cover) {
+      clearInterval(timer);
+      return showBlocked(cover);
+    }
     const now = Date.now();
     const loaded = document.readyState === "complete" && document.body.innerText.trim() && now - changedAt > QUIET_MS;
     const certain = loaded && !mayHaveVideo();

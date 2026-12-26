@@ -2,6 +2,10 @@
 
 The code is in Git from 0.8.0 on. Earlier versions are listed from memory of the development and can't be restored.
 
+## 2026-12-26
+
+- **0.11.3** Instagram videos that Instagram blocks on other sites stay in the pop-up, with their cover and the reason, instead of opening a new tab. The history keeps them as videos.
+
 ## 2026-12-24
 
 - **0.11.2** Two links opened in quick succession: the second one always plays. Before, now and then neither did.

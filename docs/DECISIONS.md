@@ -87,3 +87,6 @@ The owner found the layer not worth it. It is kept outside the main branch. Drag
 
 ### 22. No automated tests in this repository
 **By:** Owner. A set was written and taken out again. Changes are checked by hand and with throwaway scripts during development.
+
+### 23. Blocked Instagram videos stay in the pop-up, without playing
+**By:** Owner (stay in the pop-up, never send people to Instagram), Developer (don't get around the block). Instagram leaves the video out of the embed when copyright limits it to Instagram. The form of the link makes no difference: eight were tried. Its full page refuses to load inside other pages. Playing the video anyway would mean defeating that block. A small Instagram window was built and dropped, because not everyone has an account.

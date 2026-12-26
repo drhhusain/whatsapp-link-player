@@ -636,6 +636,9 @@
           return;
         case "wlp:drag":
           return onVideoDrag(message);
+        case "wlp:blocked": // still a video for the history, which once listed these as links
+          if (isAttached()) chrome.runtime.sendMessage({ type: "played", url }).catch(() => {});
+          return;
         case "wlp:no-video":
           return openInTab(popup, message.certain === true);
         case "wlp:shape": {

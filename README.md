@@ -4,6 +4,7 @@ A Chrome extension for WhatsApp Web. It plays shared videos in a floating window
 
 - **Videos play in place:** YouTube (videos, Shorts, live, `t=` start times), Instagram (Reels and video posts), Facebook (videos, Reels, short links), X, Threads, Snapchat Spotlight, Vimeo and Loom.
 - **Posts without a playable video** (a text post on X, a photo on Instagram) open in a new tab by themselves after a second or two.
+- **Instagram videos that Instagram blocks on other sites** show their cover and the reason in the pop-up.
 - **Other links** open in a new tab, as usual.
 - **History:** links you click are saved with the chat they came from and the time, and videos with their title. Click the toolbar icon to see the list.
 
@@ -144,6 +145,6 @@ More about the project: [what it must do](docs/SPEC.md), [why it is this way](do
 - Videos whose owners turned off embedding show an error in the player. Use ↗.
 - Pop-ups live inside the WhatsApp Web tab. They don't stay on top when you switch to another tab or app.
 - In Brave on Windows, dragging by the video has been seen to jitter. Dragging by the title bar is smooth.
-- Some Instagram videos (often ones with licensed music) only play on Instagram, so those open in a tab.
+- Some Instagram videos (often ones with licensed music) only play on Instagram. The pop-up shows their cover and says so. The button in its title bar opens the video on Instagram.
 - TikTok, Dailymotion, Reddit and Twitch links open in a tab. TikTok is blocked in India, Dailymotion and Reddit refused to load in testing, and Twitch doesn't allow embedding in an extension page.
 - The chat name comes from WhatsApp's page layout (`#main header`). If WhatsApp changes that layout, the name may come out blank while the rest keeps working.

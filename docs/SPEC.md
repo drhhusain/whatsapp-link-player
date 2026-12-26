@@ -7,7 +7,7 @@ What Link Player must do, as of version 0.11.2. The [README](../README.md) expla
 **Principles**
 
 1. It never gets in the way of chatting.
-2. A link always leads somewhere. If the pop-up can't play it, it opens in a tab.
+2. A link always leads somewhere. If the pop-up can't play it, it opens in a tab, or the pop-up says why.
 3. It shows the video and nothing else, until you point at it.
 4. The history stays on the user's computer.
 5. It asks for the least access that works.
@@ -20,6 +20,7 @@ What Link Player must do, as of version 0.11.2. The [README](../README.md) expla
 | P2 | Supported: YouTube, Instagram, Facebook, X, Threads, Snapchat Spotlight, Vimeo, Loom. |
 | P3 | The video starts by itself, with sound, on every site. |
 | P4 | A post without a playable video opens in a tab. The page's content decides, not a timer. After 20 seconds without an answer it opens in a tab too, but the history keeps it as a video. |
+| P4a | A video that Instagram blocks on other sites stays in the pop-up, with its cover and the reason. Nothing opens by itself. |
 | P5 | Controls and title bar show while the pointer is over the pop-up, and go when it leaves, also while paused. |
 | P6 | A click on the picture plays or pauses. |
 
@@ -99,6 +100,7 @@ These belong to others and can change without notice.
 | --- | --- |
 | WhatsApp's `#main header` and `#main footer` | Chat names go blank; pop-ups open over the message box |
 | `.mp4` addresses in Instagram and Threads pages | Slow videos open in a tab |
+| `copyright_blocked` and `EmbeddedMediaImage` in Instagram pages | Blocked videos open in a tab |
 | Class names in YouTube's and Facebook's players | Their controls no longer hide |
 | English `og:title` texts on Instagram, Threads and Snapchat | Titles go missing |
 
