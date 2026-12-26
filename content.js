@@ -4,7 +4,7 @@
   // Allowed in private windows, the extension only opens blocked videos there (background.js).
   if (chrome.extension.inIncognitoContext) return;
 
-  const { toEmbed, readSettings, insertNode, createPrivateBubble, BRANDS, UI } = globalThis.__wlp;
+  const { toEmbed, readSettings, insertNode, createPrivateStack, BRANDS, UI } = globalThis.__wlp;
   const DEDUPE_MS = 1500;
 
   let settings = readSettings({});
@@ -19,7 +19,7 @@
   function detach() {
     listeners.abort();
     closeAll();
-    bubble.remove();
+    privateStack.remove();
     if (!chrome.runtime?.id) return; // cut off: Chrome already dropped the ones below
     chrome.storage.onChanged.removeListener(onStorageChanged);
     chrome.runtime.onMessage.removeListener(onMessage);
@@ -128,8 +128,11 @@
     if (msg?.type === "private-ready" && navigator.userActivation.isActive) {
       chrome.runtime.sendMessage({ type: "private-click", tabId: msg.tabId }).catch(() => {});
     }
-    if (msg?.type === "hold") holdAll(); // a video in a private window started
-    if (msg?.type === "private-windows") bubble.setCount(msg.count);
+    if (msg?.type === "hold") { // a video in a private window started
+      holdAll();
+      privateStack.refresh();
+    }
+    if (msg?.type === "private-windows") privateStack.setCount(msg.count);
     // "Play" from the history panel.
     if (msg?.type !== "play" || typeof msg.url !== "string") return;
     const embed = toEmbed(msg.url);
@@ -139,11 +142,11 @@
 
   // ---------- private windows ----------
 
-  const bubble = createPrivateBubble(() => {
-    if (isAttached()) chrome.runtime.sendMessage({ type: "bring-private-forward" }).catch(() => {});
+  const privateStack = createPrivateStack(async (message) => {
+    if (isAttached()) return chrome.runtime.sendMessage(message).catch(() => null);
   });
   chrome.runtime.sendMessage({ type: "private-count" }, (count) => {
-    if (!chrome.runtime.lastError && !listeners.signal.aborted) bubble.setCount(count);
+    if (!chrome.runtime.lastError && !listeners.signal.aborted) privateStack.setCount(count);
   });
 
   // ---------- pop-ups ----------
@@ -439,7 +442,19 @@
     chrome.runtime.sendMessage({ type: "zoom" }).then((zoom) => { pageZoom = zoom || 1; }, () => {});
   }
 
+  // A video that already has a private window goes there. Otherwise it opens in a pop-up.
   function openPlayer(embed, url) {
+    whenNotPrivate(embed, () => openPopup(embed, url));
+  }
+  function whenNotPrivate(embed, open, shown) {
+    if (!embed.src || embed.provider !== "Instagram" || !privateStack.count()) return open();
+    chrome.runtime.sendMessage({ type: "show-private", url: embed.src }, (isShown) => {
+      if (chrome.runtime.lastError || !isShown) open();
+      else shown?.();
+    });
+  }
+
+  function openPopup(embed, url) {
     if (settings.multiple) {
       const open = popups.find((p) => p.url === url || (embed.src && p.src === embed.src));
       if (open) return showAgain(open);
@@ -461,7 +476,7 @@
       const resolved = finalUrl ? toEmbed(finalUrl) : null;
       if (!resolved || resolved.needsResolve) return openInTab(popup, false);
       const same = popups.find((p) => p.src === resolved.src);
-      if (!same) return popup.load(resolved);
+      if (!same) return whenNotPrivate(resolved, () => popup.load(resolved), () => closePopup(popup));
       closePopup(popup);
       showAgain(same);
     });

@@ -4,6 +4,10 @@ The code is in Git from 0.8.0 on. Earlier versions are listed from memory of the
 
 ## 2026-12-26
 
+- **0.13.0** The private windows are easier to handle.
+  - A small pile of stills takes the place of the bubble. Pointing at it spreads the stills out into a tray, each in its video's own shape. Click one to go to its window, or ✕ to close it. **Show all** and **Close all** do it for all of them.
+  - The windows are no longer lost when the extension is reloaded or updated. The pile shows them again, and they still take turns.
+  - A link whose private window is already open goes straight to that window.
 - **0.12.0** Videos that Instagram blocks on other sites can be watched, in a private window.
   - A **Watch in a private window** button on their cover. The window shows only the video, starts with sound, and needs no account.
   - It needs the browser's **Allow in Incognito** once. The pop-up asks for it, and Settings shows its state. Both lead to the browser's page.

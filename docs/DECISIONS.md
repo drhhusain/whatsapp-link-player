@@ -101,10 +101,25 @@ The owner found the layer not worth it. It is kept outside the main branch. Drag
 **By:** Developer. The permission covers every private window, but only this one is needed. The price: whoever used the player on WhatsApp Web in a private window loses it there.
 
 ### 27. A bubble that finds the private windows
-**By:** Owner. A window gets lost behind others; a pop-up doesn't. The bubble moves slowly so that it is noticed without disturbing, and stays still for people who turned animations off in their system. It sits under the chat's header, because the message box and the pop-ups are at the bottom.
+**By:** Owner. Replaced by decision 32. A window gets lost behind others; a pop-up doesn't. The bubble moves slowly so that it is noticed without disturbing, and stays still for people who turned animations off in their system. It sits under the chat's header, because the message box and the pop-ups are at the bottom.
 
 ### 28. Private windows take turns with the pop-ups
 **By:** Owner. Two videos sounding at once is never wanted, wherever they play. The background script passes the turn on, because the windows can't see each other.
 
 ### 29. The click on the button also allows the sound
 **By:** Owner (no second click), Developer (how). Browsers start sound only after a click on the page, and the new window has had none. Chrome passes a click along with extension messages, for about five seconds. So the window reports that it's ready, and WhatsApp's page, where the click was, sends it a message through the background script.
+
+### 30. Take private windows back after a restart, don't close them
+**By:** Owner (they must not get lost), Developer (how). Chrome forgets the extension's list of windows when it restarts. Closing them would interrupt a video. Instead, the windows are recognized by a mark in their page, so nothing about them has to be stored.
+
+### 31. Stills instead of a text list
+**By:** Owner. A picture is recognized faster than a title. Each still is the frame its video is at. It's taken by the window itself, when the tray opens, and kept nowhere.
+
+### 32. A pile of the stills instead of the bubble
+**By:** Owner (the bubble no longer fitted), Developer (the pile). This replaces the bubble of decision 27. The bubble was made to carry a message; since the tray shows the videos themselves, it was a second object that said less. Now one object folds and unfolds, and the pile already shows what's in it. It lies still, because constant motion beside a chat disturbs. It moves when there is news, and when you come back to WhatsApp, which is when you may be looking for a window. Green is only for playing, so the number is dark. ✕ is on the left, because the pointer comes from the right.
+
+### 33. Glass without edges, and a slight tilt
+**By:** Owner. A black tray was heavier than what it held, and grey glass with an edge was still a box. So the glass fades out into the chat. What makes it glass is that the chat's colors come through: a tint of more than about a quarter covers them, and it turns into plain white or black. On WhatsApp's dark theme white glows, so there the glass is smoky and the photos' edges are grey. The theme is read from the color of the chat's name, which must be light to be readable on dark. The tilt keeps the look of photos from the pile. Only the still or button pointed at moves, by straightening up, so the tray stays calm.
+
+### 34. The tray's buttons above the stills
+**By:** Owner. The tray opens around the pile: down for the stills, up for the buttons. So the stills stay level with the pile, and the pile sits lower by the height of the buttons. Close all is at the far end from the pile. Side by side was tried: a little quicker, but a slip past Show all would close everything, which can't be undone. The tray's width is limited, so the far end is never far.

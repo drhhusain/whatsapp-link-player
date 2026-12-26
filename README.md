@@ -104,7 +104,15 @@ Click the extension's toolbar icon.
 
 Instagram lets some videos, often ones with licensed music, play only on Instagram. The pop-up shows their cover and a **Watch in a private window** button. It opens Instagram's page in a small private window and shows only the video. You need no account, and the page isn't saved in your browser history. The link itself stays in this extension's list, like any other. The video starts with sound. If your connection is slow it may start silent; then click it once.
 
-While such a window is open, a **bubble** floats at the top right of the chat with the number of open windows. Click it to bring them all to the front. With **Open several videos at once** on, each blocked video gets its own window; otherwise the next one replaces the last.
+While such windows are open, a small **pile of stills** lies at the top right of the chat, with their number if there are several. Point at it to spread them out, each at the frame where you left it:
+
+- **Click a still** to go to its window, or ✕ to close it.
+- **Show all** brings them all to the front, and **Close all** closes them.
+- A **green edge** marks the video that plays.
+
+With **Open several videos at once** on, each blocked video gets its own window; otherwise the next one replaces the last. Clicking the link of a video that already has a window brings that window forward.
+
+The windows stay open when the extension is reloaded or updated, and the pile shows them again.
 
 Only one video plays at a time, over the private windows and the pop-ups together. Going to a private window plays its video and pauses the others. A video you paused yourself stays paused.
 
@@ -149,7 +157,7 @@ In private windows the extension acts only in the one it opened for a video. It 
 | `player.html` / `player.js` | Hosts every player except YouTube. WhatsApp's Content Security Policy allows only `*.youtube.com` frames, so the others go through this extension page. It frames only known player URLs. |
 | `player-start.js` | Runs inside Facebook, Instagram, X, Threads and Snapchat embeds: starts the video with sound and reports its shape. Leaves the controls alone once you use them. |
 | `player-solo.js` / `.css` | Runs inside Instagram, X, Threads and Snapchat embeds: shows only the post's video, with Chrome's own controls, or reports that there is none. For a blocked video it shows the cover and the button. |
-| `private-bubble.js` | On WhatsApp Web: the bubble that counts the private windows and brings them back. |
+| `private-stack.js` | On WhatsApp Web: the pile of stills for the private windows, and its tray to show or close them. |
 | `private-player.js` | Runs only in the private window opened for a blocked Instagram video: shows only the video, with its sound on. |
 | `insert-node.js` | Adds the player window to the page, without WhatsApp's policy notice landing on this extension's error page. |
 | `player-sync.js` | Runs inside every embed: lets only one pop-up play at a time, and reports clicks and `Esc` made inside the player. |

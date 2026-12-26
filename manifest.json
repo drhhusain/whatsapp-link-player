@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Link Player for WhatsApp Web",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Play YouTube, Instagram, Facebook, X and other video links in a pop-up on WhatsApp Web, and find every link you opened.",
   "permissions": [
     "storage",
@@ -56,7 +56,7 @@
         "embeds.js",
         "icons.js",
         "insert-node.js",
-        "private-bubble.js",
+        "private-stack.js",
         "content.js"
       ],
       "run_at": "document_idle"

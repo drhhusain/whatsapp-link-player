@@ -1,6 +1,6 @@
 # Specification
 
-What Link Player must do, as of version 0.12.0. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
+What Link Player must do, as of version 0.13.0. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
 
 **Goal:** watch videos shared in WhatsApp Web without leaving the chat, and find links again later.
 
@@ -24,8 +24,11 @@ What Link Player must do, as of version 0.12.0. The [README](../README.md) expla
 | P4b | The button plays the video in a small private window that shows nothing else. It starts with sound; if the browser refuses, the first click there turns it on. The next blocked video takes that window's place, or gets its own when several videos may be open. |
 | P4c | If the browser doesn't allow the extension in private windows, the button asks for that and leads to the browser's settings. The panel's Settings show the state and lead there too, with a button, not a switch. |
 | P4d | In private windows the extension acts only in the one it opened. |
-| P4e | While private windows are open, a bubble on WhatsApp Web shows how many. It says what it is for a few seconds and while pointed at. A click brings all of them to the front, also minimized ones. It goes when the last one closes. |
+| P4e | While private windows are open, a pile of their stills lies on WhatsApp Web, the newest on top, with their number from two on. It goes when the last one closes. It moves only when a window opens, and once when the user comes back to WhatsApp. |
 | P4f | Private windows and pop-ups share one turn: when a video starts in one, all others pause. Going to a private window plays its video, unless the user had paused it. |
+| P4g | A link whose video already has a private window brings that window forward, without a pop-up. |
+| P4h | When the extension restarts, open private windows stay and are taken back: the pile shows them and they take turns as before. Private windows the user opened are left alone. |
+| P4i | Pointing at the pile spreads the same stills into a tray, each in its video's shape. Stills get smaller if there are many. A click on a still goes to its window, ✕ closes it. With two or more there are buttons to show all (also minimized ones) or close all, above the stills: the tray grows up as well as down, so the stills open level with the pile. Close all is at the left, away from where the pointer comes in. The tray is at most 440 pixels wide. A green edge marks the playing one. Titles show only while pointing at a still. The tray's background is glass that fades out into the chat: the chat's colors show through it, blurred. It suits WhatsApp's light and dark theme, and so do the stills' edges, the number and the buttons; stills and buttons lie slightly askew, and the one pointed at straightens. |
 | P5 | Controls and title bar show while the pointer is over the pop-up, and go when it leaves, also while paused. |
 | P6 | A click on the picture plays or pauses. |
 
@@ -104,6 +107,7 @@ These belong to others and can change without notice.
 | Depends on | If it changes |
 | --- | --- |
 | WhatsApp's `#main header` and `#main footer` | Chat names go blank; pop-ups open over the message box |
+| The color of the chat's name in WhatsApp's `#main header` | The tray may have the wrong theme's colors |
 | `.mp4` addresses in Instagram and Threads pages | Slow videos open in a tab |
 | `copyright_blocked` and `EmbeddedMediaImage` in Instagram pages | Blocked videos open in a tab |
 | Chrome passing a click along with extension messages | The private window starts silent |

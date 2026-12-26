@@ -303,16 +303,23 @@ async function resolveShortLink(url) {
 // small private window. private-player.js leaves only the video.
 const PRIVATE_WINDOW = { type: "popup", incognito: true, width: 420, height: 780 };
 const INSTAGRAM_POST = /^https:\/\/www\.instagram\.com\/(reel|p)\/[\w-]+\//;
+// The same video can be /reel/<id>, /p/<id> or /<user>/reel/<id>.
+const postId = (url) => url?.match(/^https:\/\/www\.instagram\.com\/(?:[\w.]+\/)?(?:reel|p)\/([\w-]+)/)?.[1];
 
 const WINDOW_GAP = 12; // between windows side by side
 const WINDOW_STEP = 36; // between windows on top of each other
 
-// The open ones, oldest first: { windowId, tabId, url, slot, from }, `from` being
-// the WhatsApp tab. Changes run in order.
+// The open ones, oldest first: { windowId, tabId, post, slot, from }, `from` being
+// the WhatsApp tab. Changes run in order. Chrome forgets the list when the extension restarts
+// (update, reload), but the windows stay, so then it's made again from them.
 let privateQueue = Promise.resolve();
 function withPrivateWindows(job) {
   const result = privateQueue.then(async () => {
-    const { privateWindows = [] } = await chrome.storage.session.get("privateWindows");
+    let { privateWindows } = await chrome.storage.session.get("privateWindows");
+    if (!privateWindows) {
+      privateWindows = await findPrivateWindows().catch(() => []);
+      await chrome.storage.session.set({ privateWindows });
+    }
     const { next, value } = await job(privateWindows);
     if (next) {
       await chrome.storage.session.set({ privateWindows: next });
@@ -324,7 +331,28 @@ function withPrivateWindows(job) {
   return result;
 }
 
-// For the bubble on WhatsApp Web (private-bubble.js).
+// The windows an earlier run of the extension opened: private-player.js left its mark in them.
+// Their copy of it is cut off from the extension, so each gets a new one.
+async function findPrivateWindows() {
+  if (!(await chrome.extension.isAllowedIncognitoAccess())) return [];
+  const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["popup"] });
+  const candidates = windows.filter((w) => w.incognito && postId(w.tabs[0]?.url));
+  const ours = await Promise.all(candidates.map(async (w) => {
+    const tabId = w.tabs[0].id;
+    const hasMark = () => document.documentElement.hasAttribute("data-wlp-private");
+    const [mark] = await chrome.scripting
+      .executeScript({ target: { tabId }, func: hasMark, injectImmediately: true })
+      .catch(() => []);
+    if (!mark?.result) return null;
+    await showOnlyVideo(tabId).catch(() => {});
+    return { windowId: w.id, tabId, post: postId(w.tabs[0].url), left: w.left };
+  }));
+  // New windows are placed from right to left.
+  return ours.filter(Boolean).sort((a, b) => b.left - a.left).map(({ left, ...w }, slot) => ({ ...w, slot }));
+}
+withPrivateWindows(() => ({})).catch(() => {}); // right after a restart, not only when needed
+
+// For the pile on WhatsApp Web (private-stack.js).
 async function tellPrivateCount(count) {
   const tabs = await chrome.tabs.query({ url: WHATSAPP, discarded: false });
   for (const tab of tabs) chrome.tabs.sendMessage(tab.id, { type: "private-windows", count }).catch(() => {});
@@ -341,6 +369,33 @@ const bringAllForward = () =>
     const { privateTurn } = await chrome.storage.session.get("privateTurn");
     const inOrder = [...open].sort((a, b) => (a.tabId === privateTurn) - (b.tabId === privateTurn));
     for (const entry of inOrder) await bringForward(entry).catch(() => {});
+    return {};
+  });
+
+// What the pile lists, newest first.
+const listPrivateWindows = () =>
+  withPrivateWindows(async (open) => {
+    const { history = [] } = await chrome.storage.local.get("history");
+    const list = await Promise.all(open.map(async ({ tabId, post }) => {
+      const about = await chrome.tabs.sendMessage(tabId, { type: "describe" }).catch(() => null);
+      const title = history.find((e) => e.title && postId(toEmbed(e.url)?.src) === post)?.title;
+      return { tabId, ...about, title: title || about?.title || "" };
+    }));
+    return { value: list.reverse() };
+  });
+
+// `tabId` is one of the pile's list; without it, all of them.
+const closePrivateWindows = (tabId) =>
+  withPrivateWindows(async (open) => {
+    const closing = open.filter((w) => tabId === undefined || w.tabId === tabId);
+    for (const w of closing) await chrome.windows.remove(w.windowId).catch(() => {});
+    return { next: open.filter((w) => !closing.includes(w)) };
+  });
+
+const bringOneForward = (tabId) =>
+  withPrivateWindows(async (open) => {
+    const entry = open.find((w) => w.tabId === tabId);
+    if (entry) await bringForward(entry).catch(() => {});
     return {};
   });
 
@@ -370,6 +425,14 @@ chrome.windows.onRemoved.addListener((windowId) =>
     return { next: left.length < open.length ? left : null };
   }).catch(() => {}));
 
+// True when the video already has a private window, which then comes to the front.
+const showPrivateWindow = (url) =>
+  withPrivateWindows(async (open) => {
+    const same = open.find((w) => w.post === postId(url));
+    if (same) await bringForward(same);
+    return { value: Boolean(same) };
+  });
+
 // False when the browser doesn't let the extension into private windows.
 async function watchPrivately(playerUrl, sender) {
   const url = playerUrl.match(INSTAGRAM_POST)?.[0];
@@ -377,7 +440,7 @@ async function watchPrivately(playerUrl, sender) {
   const { multiple } = readSettings(await chrome.storage.local.get(["settings", "enabled"]));
 
   return withPrivateWindows(async (open) => {
-    const same = open.find((w) => w.url === url);
+    const same = open.find((w) => w.post === postId(url));
     if (same) {
       await bringForward(same);
       return { value: true };
@@ -393,7 +456,7 @@ async function watchPrivately(playerUrl, sender) {
     const created = await createPrivateWindow(url, slot, await chrome.windows.get(sender.tab.windowId));
     const tabId = created.tabs[0].id;
     showOnlyVideo(tabId).catch(() => {}); // fails if the page hasn't begun; see below
-    return { next: [...open, { windowId: created.id, tabId, url, slot, from: sender.tab.id }], value: true };
+    return { next: [...open, { windowId: created.id, tabId, post: postId(url), slot, from: sender.tab.id }], value: true };
   });
 }
 
@@ -419,7 +482,7 @@ async function showOnlyVideo(tabId) {
 }
 
 chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
-  if (change.status !== "loading" || !tab.incognito || !INSTAGRAM_POST.test(tab.url || "")) return;
+  if (change.status !== "loading" || !tab.incognito || !postId(tab.url)) return;
   // The window may still be opening: then it's on the list once the queue is through.
   const isOurs = await withPrivateWindows((open) => ({ value: open.some((w) => w.tabId === tabId) }));
   if (isOurs) showOnlyVideo(tabId).catch(() => {});
@@ -459,8 +522,16 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     chrome.tabs.sendMessage(msg.tabId, { type: "sound" }).catch(() => {});
     return;
   }
-  if (msg?.type === "bring-private-forward") {
-    bringAllForward();
+  if (msg?.type === "private-list") {
+    listPrivateWindows().then(reply, () => reply([]));
+    return true;
+  }
+  if (msg?.type === "private-show") {
+    (msg.tabId === undefined ? bringAllForward() : bringOneForward(msg.tabId)).catch(() => {});
+    return;
+  }
+  if (msg?.type === "private-close") {
+    closePrivateWindows(msg.tabId).catch(() => {});
     return;
   }
   if (msg?.type === "browser-settings") {
@@ -468,6 +539,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return;
   }
   if (!msg || typeof msg.url !== "string") return;
+  if (msg.type === "show-private") {
+    showPrivateWindow(msg.url).then(reply, () => reply(false));
+    return true;
+  }
   if (msg.type === "watch-private") {
     watchPrivately(msg.url, sender).then(reply, () => reply(false));
     return true;

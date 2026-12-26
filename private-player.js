@@ -2,10 +2,28 @@
 // sites, and nowhere else. The page is Instagram's own. Show only its video, with Chrome's own
 // controls. player-solo.css does the hiding.
 (() => {
+  // background.js may add this twice while a page opens.
+  if (globalThis.__wlpPrivateIsAlive?.()) return;
+  globalThis.__wlpPrivateIsAlive = () => Boolean(chrome.runtime?.id);
+
   const root = document.documentElement;
-  if (root.hasAttribute("data-wlp-private")) return;
-  root.setAttribute("data-wlp-private", "");
-  root.setAttribute("data-wlp-wait", "");
+  root.setAttribute("data-wlp-private", ""); // background.js knows its windows by this
+
+  // When the extension restarts, Chrome cuts this copy off and background.js adds a new one.
+  // Only one may act.
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const onPage = { capture: true, signal };
+  document.dispatchEvent(new CustomEvent("wlp:takeover")); // retires an earlier copy
+  document.addEventListener("wlp:takeover", () => {
+    listeners.abort();
+    chrome.runtime?.onMessage?.removeListener(onMessage);
+    observer.disconnect();
+    hint.remove();
+  }, { signal });
+
+  const tookOver = root.hasAttribute("data-wlp-solo");
+  if (!tookOver) root.setAttribute("data-wlp-wait", "");
 
   // No video by then: Instagram wants a login, or the post is gone. Show its page as it is.
   const GIVE_UP_MS = 12000;
@@ -28,58 +46,78 @@
     root.setAttribute("data-wlp-solo", "");
     // Chrome's controls handle these. Instagram's own handlers would undo them.
     for (const type of ["click", "dblclick", "pointerdown", "pointerup", "mousedown", "mouseup", "keydown"]) {
-      video.addEventListener(type, (e) => e.stopPropagation());
+      video.addEventListener(type, (e) => e.stopPropagation(), { signal });
     }
     video.addEventListener("volumechange", () => {
       turnSoundOn();
       showHint();
-    });
+    }, { signal });
     turnSoundOn();
     showHint();
   }
 
   // Only one video plays at a time, here, in the other private windows and in the pop-ups.
   // background.js passes the turn on: it holds this one when another starts.
-  const FOCUS_SETTLES_MS = 120; // the bubble brings all windows forward, one after the other
-  let held = false;
-  let resumes = false; // it was playing when it was held, not paused by the user
+  const FOCUS_SETTLES_MS = 120; // "Show all" brings all windows forward, one after the other
+  // Kept in the page for the next copy. "resumes": it was playing when it was held, not paused
+  // by the user.
+  const HELD = "data-wlp-turn";
+  const isHeld = () => root.hasAttribute(HELD);
   let pressedAt = 0;
   let resumedAt = 0;
 
-  chrome.runtime.onMessage.addListener((msg) => {
+  function onMessage(msg, _sender, reply) {
+    if (msg?.type === "describe") return reply(describe());
     if (msg?.type === "sound") return turnSoundOn();
     if (msg?.type !== "hold") return;
-    if (!held) resumes = !video || !video.paused;
-    held = true;
+    if (!isHeld()) root.setAttribute(HELD, !video || !video.paused ? "resumes" : "paused");
     video?.pause();
-  });
+  }
+  chrome.runtime.onMessage.addListener(onMessage);
   document.addEventListener("play", (e) => {
     if (e.target !== video) return;
-    if (held && !document.hasFocus()) return video.pause(); // Instagram's own code, not the user
-    held = false;
+    if (isHeld() && !document.hasFocus()) return video.pause(); // Instagram's own code, not the user
+    root.removeAttribute(HELD);
     if (chrome.runtime?.id) chrome.runtime.sendMessage({ type: "private-playing" }).catch(() => {});
-  }, true);
+  }, onPage);
   // Going to a window that was held plays it. One the user paused stays paused.
   window.addEventListener("focus", () => setTimeout(() => {
-    if (!held || !resumes || !document.hasFocus()) return;
+    if (signal.aborted || root.getAttribute(HELD) !== "resumes" || !document.hasFocus()) return;
     resumedAt = performance.now();
     video?.play().catch(() => {});
-  }, FOCUS_SETTLES_MS));
-  window.addEventListener("pointerdown", () => (pressedAt = performance.now()), true);
+  }, FOCUS_SETTLES_MS), { signal });
+  window.addEventListener("pointerdown", () => (pressedAt = performance.now()), onPage);
 
   // Browsers allow sound only after a click. The click on the pop-up's button counts: Chrome
   // passes it along with extension messages, from WhatsApp's page through background.js to here.
   // If it doesn't arrive, a click on the video does it.
   // Instagram mutes the video again while it sets up. From the first press here, sound is yours.
-  let touched = false;
-  for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => (touched = true), true);
+  let touched = tookOver; // an earlier copy already saw to it
+  for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => (touched = true), onPage);
   function turnSoundOn() {
     if (touched || !video?.muted || !navigator.userActivation.hasBeenActive) return;
     video.muted = false;
     if (video.volume === 0) video.volume = 1;
-    if (!held) video.play().catch(() => {});
+    if (!isHeld()) video.play().catch(() => {});
   }
   chrome.runtime.sendMessage({ type: "private-ready" }).catch(() => {});
+
+  // For the pile's list: the picture the video is at, small, and its shape.
+  const STILL_PX = 320;
+  function describe() {
+    const { videoWidth: width = 0, videoHeight: height = 0 } = video || {};
+    const about = { title: document.title, playing: Boolean(video && !video.paused), ratio: width ? height / width : 0 };
+    if (!width || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return about;
+    try {
+      const scale = STILL_PX / Math.max(width, height);
+      const canvas = Object.assign(document.createElement("canvas"), { width: width * scale, height: height * scale });
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      about.still = canvas.toDataURL("image/jpeg", .75);
+    } catch {
+      // The browser doesn't let this video be drawn. The list shows a play mark instead.
+    }
+    return about;
+  }
 
   function showHint() {
     if (video.muted) document.body.append(hint);
@@ -95,14 +133,15 @@
     video.muted = false;
     if (video.volume === 0) video.volume = 1;
     video.play().catch(() => {});
-  }, true);
+  }, onPage);
 
   function check() {
     if (video?.isConnected) return;
     const next = document.querySelector("video");
     if (next) showOnly(next);
   }
-  new MutationObserver(check).observe(root, { childList: true, subtree: true });
+  const observer = new MutationObserver(check);
+  observer.observe(root, { childList: true, subtree: true });
   check();
-  setTimeout(() => video || root.removeAttribute("data-wlp-wait"), GIVE_UP_MS);
+  setTimeout(() => video || signal.aborted || root.removeAttribute("data-wlp-wait"), GIVE_UP_MS);
 })();
