@@ -79,8 +79,8 @@
       notice.replaceChildren(...parts);
       onButton = action;
     }
-    say("Instagram doesn't let this video play on other sites.", "Watch in a private window",
-      "No account needed. Not saved in your browser history.", () =>
+    say("This video only plays on its own site.", "Watch in a private window",
+      "Opens on its own. Not saved in your browser history.", () =>
         report({ type: "wlp:watch-private", ratio: ratioOf(cover) }));
     // content.js answers this when the browser doesn't let the extension into private windows.
     window.addEventListener("message", (e) => {

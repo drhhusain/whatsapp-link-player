@@ -6,87 +6,113 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <!-- History view -->
-  <section id="view-history" class="view">
+  <!-- Home. The history stays hidden until it's asked for. -->
+  <section id="view-home" class="view">
     <header class="top">
       <img class="app-icon" src="icons/48.png" alt="">
       <h1>Link Player</h1>
-      <label class="switch-label" for="enabled">Pop-up</label>
-      <label class="switch" title="Play video links in a pop-up on WhatsApp Web">
-        <input type="checkbox" role="switch" id="enabled" aria-label="Play video links in a pop-up">
-        <span class="track" aria-hidden="true"></span>
-      </label>
       <button class="icon-btn" id="open-settings" type="button" title="Settings" aria-label="Settings"></button>
     </header>
 
-    <p class="banner" id="off-banner" hidden>
-      <span>Pop-up is off. Videos open in new tabs.</span>
-      <button class="text-btn" id="turn-on" type="button">Turn on</button>
-    </p>
+    <div class="card">
+      <label class="row">
+        <span class="row-text">
+          <span class="row-title">Play videos in WhatsApp</span>
+          <span class="row-sub" id="enabled-sub"></span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" role="switch" id="enabled">
+          <span class="track" aria-hidden="true"></span>
+        </span>
+      </label>
+    </div>
+
+    <div class="card open-now" id="open-now" hidden>
+      <div class="open-head">
+        <h2>Open now</h2>
+        <button class="btn quiet" id="close-all" type="button">Close all</button>
+        <button class="btn" id="show-all" type="button">Show all</button>
+      </div>
+      <div class="photos" id="photos"></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span class="badge" id="history-icon" aria-hidden="true"></span>
+        <span class="row-text">
+          <span class="row-title">History</span>
+          <span class="row-sub" id="history-sub"></span>
+        </span>
+        <button class="btn" id="show-history" type="button" aria-label="Show history">Show</button>
+        <button class="btn" id="open-whatsapp" type="button" hidden>Open WhatsApp</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-history" class="view tall" hidden>
+    <header class="top">
+      <button class="icon-btn back" type="button" title="Back" aria-label="Back"></button>
+      <h1>History</h1>
+      <button class="btn quiet" id="hide-history" type="button"><span class="btn-icon" aria-hidden="true"></span>Hide</button>
+    </header>
 
     <div class="tools" id="tools">
-      <div class="search">
+      <div class="card search">
         <span class="search-icon" aria-hidden="true"></span>
         <input type="search" id="search" placeholder="Search titles, chats and links" aria-label="Search history" autocomplete="off" spellcheck="false">
       </div>
-      <div class="segmented" role="tablist" aria-label="Filter">
+      <div class="tabs" role="tablist" aria-label="Filter">
         <button role="tab" type="button" data-filter="all" aria-selected="true">All <span class="count"></span></button>
         <button role="tab" type="button" data-filter="videos" aria-selected="false">Videos <span class="count"></span></button>
         <button role="tab" type="button" data-filter="links" aria-selected="false">Other links <span class="count"></span></button>
       </div>
     </div>
 
-    <div class="list" id="list" role="list" aria-label="Link history"></div>
+    <div class="card list" id="list" role="list" aria-label="Link history"></div>
 
     <div class="empty" id="empty" hidden>
       <span class="empty-icon" aria-hidden="true"></span>
       <p class="empty-title"></p>
       <p class="empty-text"></p>
-      <button class="pill-btn" id="open-whatsapp" type="button" hidden>Open WhatsApp Web</button>
     </div>
   </section>
 
-  <!-- Settings view -->
-  <section id="view-settings" class="view" hidden>
+  <section id="view-settings" class="view tall" hidden>
     <header class="top">
-      <button class="icon-btn" id="close-settings" type="button" title="Back" aria-label="Back to history"></button>
+      <button class="icon-btn back" type="button" title="Back" aria-label="Back"></button>
       <h1>Settings</h1>
     </header>
 
     <div class="settings">
-      <h2 id="h-windows">Pop-ups</h2>
-      <div class="card" role="group" aria-labelledby="h-windows">
+      <h2 id="h-watching">Watching</h2>
+      <div class="card" role="group" aria-labelledby="h-watching">
         <label class="row">
           <span class="row-text">
-            <span class="row-title">Open several videos at once</span>
-            <span class="row-sub">Each gets its own pop-up. Only one plays at a time.</span>
+            <span class="row-title">Keep several videos open</span>
+            <span class="row-sub">Only one plays. The others pause on their own.</span>
           </span>
           <span class="switch">
             <input type="checkbox" role="switch" id="multiple">
             <span class="track" aria-hidden="true"></span>
           </span>
         </label>
-      </div>
-
-      <h2 id="h-sites">Sites that open in a pop-up</h2>
-      <div class="card sites" id="site-rows" role="group" aria-labelledby="h-sites"></div>
-
-      <h2 id="h-private">Videos that Instagram blocks on other sites</h2>
-      <div class="card" role="group" aria-labelledby="h-private">
         <div class="row">
           <span class="row-text">
-            <span class="row-title">Watch in a private window</span>
-            <span class="row-sub" id="private-status"></span>
+            <span class="row-title">Private windows</span>
+            <span class="row-sub" id="private-sub"></span>
           </span>
-          <button class="text-btn out-btn" id="browser-settings" type="button">Browser settings</button>
+          <button class="btn go" id="browser-settings" type="button"></button>
         </div>
       </div>
+
+      <h2 id="h-sites">Sites that play in WhatsApp</h2>
+      <div class="card sites" id="site-rows" role="group" aria-labelledby="h-sites"></div>
 
       <h2 id="h-history">History</h2>
       <div class="card" role="group" aria-labelledby="h-history">
         <label class="row">
           <span class="row-text">
-            <span class="row-title">Save links I open</span>
+            <span class="row-title">Save the links I open</span>
             <span class="row-sub">Up to 500, only on this computer.</span>
           </span>
           <span class="switch">
@@ -95,25 +121,25 @@
           </span>
         </label>
         <div class="row">
-          <span class="row-text" id="total"></span>
+          <span class="row-text row-sub" id="total"></span>
           <span class="row-actions" id="history-actions">
-            <button class="text-btn" id="export" type="button">Export CSV</button>
-            <button class="text-btn danger" id="clear" type="button">Clear all</button>
+            <button class="btn quiet" id="export" type="button">Export</button>
+            <button class="btn quiet" id="clear" type="button">Clear all</button>
           </span>
           <span class="row-actions" id="confirm" hidden>
-            <button class="text-btn" id="confirm-no" type="button">Cancel</button>
-            <button class="pill-btn danger" id="confirm-yes" type="button">Clear</button>
+            <button class="btn quiet" id="confirm-no" type="button">Cancel</button>
+            <button class="btn danger" id="confirm-yes" type="button">Clear</button>
           </span>
         </div>
       </div>
 
-      <h2>Using the player</h2>
-      <dl class="keys">
-        <dt>Move</dt><dd>Drag the title bar or the video</dd>
+      <h2>Good to know</h2>
+      <dl class="card keys">
+        <dt>Move</dt><dd>Drag the video or its title bar</dd>
         <dt>Resize</dt><dd>Drag any edge or corner</dd>
         <dt>Enlarge</dt><dd>Double-click the title bar</dd>
-        <dt>Close</dt><dd><kbd>Esc</kbd>, or <kbd>Shift</kbd> <kbd>Esc</kbd> for all of them</dd>
-        <dt>Open in a tab</dt><dd><kbd id="mod">Ctrl</kbd>-click the link in WhatsApp</dd>
+        <dt>Close</dt><dd><kbd>Esc</kbd> closes one, <kbd>Shift</kbd> <kbd>Esc</kbd> closes all</dd>
+        <dt>New tab</dt><dd><kbd id="mod">Ctrl</kbd>-click the link in the chat</dd>
       </dl>
       <p class="version" id="version"></p>
     </div>
@@ -121,7 +147,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden>
     <span id="toast-text"></span>
-    <button class="text-btn" id="toast-undo" type="button" hidden>Undo</button>
+    <button id="toast-undo" type="button" hidden>Undo</button>
   </div>
 
   <script src="embeds.js"></script>

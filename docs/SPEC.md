@@ -1,6 +1,6 @@
 # Specification
 
-What Link Player must do, as of version 0.14.0. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
+What Link Player must do, as of version 0.15.0. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
 
 **Goal:** watch videos shared in WhatsApp Web without leaving the chat, and find links again later.
 
@@ -64,6 +64,17 @@ What Link Player must do, as of version 0.14.0. The [README](../README.md) expla
 | H5 | Delete and Clear all can be undone. Undo never removes a link that was opened meanwhile. |
 | H6 | A click on a video in the panel plays it in WhatsApp. |
 | H7 | Exported cells can't run as spreadsheet formulas. |
+| H8 | The panel opens to its home, which shows nothing from the saved links but their number. The list shows only after a click on **Show**, and is hidden again each time the panel opens. |
+| H9 | The panel opens equally fast with 0 or 500 links: rows are made only when the list is shown, and as they scroll into view. |
+
+## The panel
+
+| ID | Requirement |
+| --- | --- |
+| E1 | Home: the player's switch, the open private windows as pictures (only while there are any), and the history's line. The pictures fill their rows from edge to edge, in rows of about the same height; one or two tall ones would get too big, so they stay small, at the left. |
+| E2 | The same look as the stills on WhatsApp: soft cards, round buttons, photo edges. Green means on, or playing. Only pictures are tilted. It follows the system's light or dark theme. |
+| E3 | Settings show whether private windows are allowed: a tick, or a button **Turn on**. Both lead to the browser's settings. |
+| E4 | Texts say what the user gets, not how it's built. They name no site for blocked videos, as others may block them too. "Pop-up" is only the pop-up on WhatsApp's page, "private window" only the incognito one. |
 
 ## Privacy
 

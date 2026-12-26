@@ -4,6 +4,11 @@ The code is in Git from 0.8.0 on. Earlier versions are listed from memory of the
 
 ## 2026-12-26
 
+- **0.15.0** A new panel, in the look of the stills on WhatsApp.
+  - It opens to a small home: the switch, the open private windows as pictures, and one line for the history. The list stays hidden until you click **Show**, and is hidden again the next time.
+  - It opens equally fast however many links are saved.
+  - Settings show at a glance whether private windows are allowed.
+  - Clearer texts throughout. **Open several videos at once** is now called **Keep several videos open**.
 - **0.14.0** Blocked videos open by themselves, and their windows fit.
   - With **Allow in Incognito** on, a video that Instagram blocks goes to its private window without asking. The first time, a pop-up shows for a moment. From then on, in the chat and in the panel's list, the window opens straight away.
   - Private windows and their cards in the pile have their video's shape from the start. After resizing one, it returns to that shape as you let go.

@@ -1,10 +1,11 @@
-// History panel and settings (the extension's toolbar popup).
+// The panel (the extension's toolbar popup): home, history and settings.
 const { toEmbed, readSettings, privateSwitchName, PROVIDERS, BRANDS, UI } = globalThis.__wlp;
 const $ = (id) => document.getElementById(id);
 
 let history = [];
 let settings = readSettings({});
 let filter = "all";
+let view = "home";
 let whatsappTab = null; // an open WhatsApp Web tab, for "Play in WhatsApp"
 let undo = null; // { label, restore } for the toast's Undo
 let toastTimer = 0;
@@ -91,7 +92,7 @@ function matches(h, q) {
 
 function tileFor(h) {
   const brand = BRANDS[providerOf(h)];
-  const tile = el("span", { className: "tile" });
+  const tile = el("span", { className: "badge tile" });
   if (brand) tile.innerHTML = brand.svg;
   else {
     // Chrome's own favicon cache: no request leaves the computer.
@@ -136,7 +137,7 @@ function renderItem(h, q) {
   const tile = tileFor(h);
   if (plays) tile.append(el("span", { className: "tile-play", innerHTML: UI.play }));
 
-  const meta = el("span", { className: "meta" });
+  const meta = el("div", { className: "meta" });
   metaOf(h).forEach((part, i) => {
     if (i) meta.append(el("span", { className: "dot", textContent: "·" }));
     meta.append(highlighted(part, q));
@@ -144,8 +145,9 @@ function renderItem(h, q) {
   main.append(
     tile,
     el("span", { className: "text" },
-      el("span", { className: "title" }, highlighted(title, q)),
-      el("span", { className: "sub" }, meta, el("span", { className: "time", textContent: timeLabel(h.at) })))
+      el("div", { className: "title" }, highlighted(title, q)),
+      meta),
+    el("span", { className: "time", textContent: timeLabel(h.at) })
   );
 
   const actions = el("span", { className: "actions" });
@@ -154,43 +156,55 @@ function renderItem(h, q) {
     actionButton(UI.copy, "Copy link", "copy", () => copyLink(h.url)),
     actionButton(UI.trash, "Delete", "del", () => deleteEntry(h))
   );
-  return el("div", { className: "item", role: "listitem" }, main, actions);
+  const item = el("div", { className: "item", role: "listitem" }, main, actions);
+  item.style.setProperty("--actions", `${actions.children.length * 28 + 12}px`);
+  return item;
 }
 
-function render() {
+// Rows are made as they scroll into view: hundreds of links would delay the panel.
+const ROWS_AT_ONCE = 30;
+let rowsLeft = [];
+let lastDay = null;
+function addRows() {
   const q = $("search").value.trim().toLowerCase();
-  const rows = history.filter((h) => matches(h, q));
+  const nodes = [];
+  for (const h of rowsLeft.splice(0, ROWS_AT_ONCE)) {
+    const day = startOfDay(h.at);
+    if (day !== lastDay) nodes.push(el("div", { className: "day", role: "presentation", textContent: dayLabel(h.at) }));
+    lastDay = day;
+    nodes.push(renderItem(h, q));
+  }
+  $("list").append(...nodes);
+}
+$("list").addEventListener("scroll", ({ target }) => {
+  if (rowsLeft.length && target.scrollTop + target.clientHeight > target.scrollHeight - 300) addRows();
+});
 
+function renderHistory() {
+  const q = $("search").value.trim().toLowerCase();
   // Filter counts follow the search, so each tab says what it would show.
   const found = history.filter((h) => textMatch(h, q));
   const videos = found.filter(isVideo).length;
   const counts = { all: found.length, videos, links: found.length - videos };
-  for (const b of document.querySelectorAll(".segmented button")) {
+  for (const b of document.querySelectorAll(".tabs button")) {
     b.querySelector(".count").textContent = counts[b.dataset.filter];
   }
 
   const list = $("list");
-  const nodes = [];
-  let lastDay = null;
-  for (const h of rows) {
-    const day = startOfDay(h.at);
-    if (day !== lastDay) {
-      nodes.push(el("div", { className: "day", role: "presentation", textContent: dayLabel(h.at) }));
-      lastDay = day;
-    }
-    nodes.push(renderItem(h, q));
-  }
-  list.replaceChildren(...nodes);
+  const before = { rows: list.querySelectorAll(".item").length, top: list.scrollTop };
+  rowsLeft = history.filter((h) => matches(h, q));
+  lastDay = null;
+  const isEmpty = !rowsLeft.length;
+  list.replaceChildren();
+  do addRows(); while (rowsLeft.length && list.querySelectorAll(".item").length < before.rows);
+  list.scrollTop = before.top;
 
-  const empty = !rows.length;
-  $("tools").hidden = !history.length; // nothing to search yet
-  $("open-whatsapp").hidden = Boolean(history.length || whatsappTab);
-  list.hidden = empty;
-  $("empty").hidden = !empty;
-  if (empty) {
+  $("tools").hidden = !history.length; // nothing to search
+  list.hidden = isEmpty;
+  $("empty").hidden = !isEmpty;
+  if (isEmpty) {
     const [icon, title, text] = !history.length
-      ? [UI.link, settings.keepHistory ? "No links yet" : "History is off",
-         settings.keepHistory ? "Click a link in a WhatsApp Web chat. Videos play in a pop-up, and every link you open is listed here." : "Turn on “Save links I open” in Settings to keep a list of the links you open."]
+      ? [UI.link, "No links yet", "Links you open in WhatsApp Web show up here."]
       : q
         ? [UI.search, "No matches", `Nothing matches “${$("search").value.trim()}”.`]
         : [UI.link, filter === "videos" ? "No videos yet" : "No other links yet", "Try another filter."];
@@ -198,11 +212,114 @@ function render() {
     $("empty").querySelector(".empty-title").textContent = title;
     $("empty").querySelector(".empty-text").textContent = text;
   }
+}
 
-  $("total").textContent = history.length ? `${history.length} link${history.length === 1 ? "" : "s"} saved` : "No links saved";
+const countLinks = () => `${history.length} link${history.length === 1 ? "" : "s"}`;
+
+function render() {
+  const offersWhatsApp = !history.length && !whatsappTab && settings.keepHistory;
+  $("history-sub").textContent = history.length ? countLinks()
+    : offersWhatsApp ? "No links yet"
+    : settings.keepHistory ? "Links you open in WhatsApp Web show up here."
+    : "Off. You can turn it on in Settings.";
+  $("show-history").hidden = !history.length;
+  $("open-whatsapp").hidden = !offersWhatsApp;
+
+  $("total").textContent = history.length ? `${countLinks()} saved` : "No links saved";
   $("export").disabled = !history.length;
   $("clear").disabled = !history.length;
+
+  if (view === "history") renderHistory();
 }
+
+// ---------- home: the open private windows ----------
+
+// Rows reach from edge to edge, like everything else in the panel: their height follows from that.
+// Too low, and there's another row. Too high (one or two tall videos), and the row stays short, at
+// the left.
+const PHOTO = { room: 324, gap: 13, lowest: 80, highest: 184, short: 120 };
+const TURNS = [-1.8, 1.2, 1.8, -1.3];
+const stills = new Map(); // tab id -> picture, so that it isn't asked for again
+
+// The ratios (height / width) in rows of about the same height.
+function inRows(ratios) {
+  const heightOf = (row) => (PHOTO.room - PHOTO.gap * (row.length - 1)) / row.reduce((sum, ratio) => sum + 1 / ratio, 0);
+  // The split into `count` rows whose lowest row is the highest.
+  function split(rest, count) {
+    if (count === 1) return { rows: [rest], lowest: heightOf(rest) };
+    let best = null;
+    for (let i = 1; i <= rest.length - count + 1; i++) {
+      const after = split(rest.slice(i), count - 1);
+      const lowest = Math.min(heightOf(rest.slice(0, i)), after.lowest);
+      if (!best || lowest > best.lowest) best = { rows: [rest.slice(0, i), ...after.rows], lowest };
+    }
+    return best;
+  }
+  // Many windows don't get the best split, which would take long to find, but rows of four.
+  if (ratios.length > 12) {
+    const rows = [];
+    for (let i = 0; i < ratios.length; i += 4) rows.push(ratios.slice(i, i + 4));
+    return rows.map((row) => ({ row, height: Math.min(heightOf(row), heightOf(rows[0])) }));
+  }
+  let count = 1;
+  let found = split(ratios, 1);
+  while (found.lowest < PHOTO.lowest && count < ratios.length) found = split(ratios, ++count);
+  return found.rows.map((row) => ({ row, height: heightOf(row) > PHOTO.highest ? PHOTO.short : heightOf(row) }));
+}
+
+async function renderOpen() {
+  const list = (await chrome.runtime.sendMessage({ type: "private-list", stills: [...stills.keys()] }).catch(() => null)) || [];
+  for (const w of list) if (w.still) stills.set(w.tabId, w.still);
+  $("open-now").hidden = !list.length;
+  $("close-all").hidden = $("show-all").hidden = list.length < 2;
+
+  const ratios = list.map((w) => Math.min(Math.max(w.ratio || 16 / 9, 0.5), 2));
+  const photos = list.map((w, i) => {
+    const still = stills.get(w.tabId);
+    const show = el("button", { type: "button", className: "photo-show", title: w.title }, still && el("img", { src: still, alt: "" }));
+    show.setAttribute("aria-label", `Show ${w.title || "video"}`);
+    show.addEventListener("click", () => showPrivate(w.tabId));
+    const close = el("button", { type: "button", className: "photo-close", title: "Close", innerHTML: UI.close });
+    close.setAttribute("aria-label", `Close ${w.title || "video"}`);
+    const photo = el("div", { className: "photo" }, show, close);
+    close.addEventListener("click", () => {
+      photo.classList.add("going");
+      chrome.runtime.sendMessage({ type: "private-close", tabId: w.tabId });
+    });
+    photo.classList.toggle("playing", Boolean(w.playing));
+    photo.classList.toggle("pictured", Boolean(still || w.hasFailed));
+    photo.style.setProperty("--turn", `${TURNS[i % TURNS.length] * Math.min(1, ratios[i])}deg`);
+    return photo;
+  });
+  $("photos").replaceChildren(...(list.length ? inRows(ratios) : []).map(({ row, height }) =>
+    el("div", { className: "photo-row" }, ...row.map((ratio) => {
+      const photo = photos.shift();
+      Object.assign(photo.style, { width: `${height / ratio}px`, height: `${height}px` });
+      return photo;
+    }))));
+}
+
+function showPrivate(tabId) {
+  chrome.runtime.sendMessage({ type: "private-show", tabId }).then(() => window.close(), () => {});
+}
+$("show-all").addEventListener("click", () => showPrivate());
+$("close-all").addEventListener("click", () => {
+  for (const photo of document.querySelectorAll(".photo")) photo.classList.add("going");
+  chrome.runtime.sendMessage({ type: "private-close" });
+});
+
+// A private window opened, closed, started or stopped while the panel is open.
+let openTimer = 0;
+function refreshOpen() {
+  clearTimeout(openTimer);
+  openTimer = setTimeout(renderOpen, 60);
+}
+chrome.windows.onRemoved.addListener(refreshOpen);
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg?.type !== "private-state" || !sender.tab) return;
+  if (msg.state.still) stills.set(sender.tab.id, msg.state.still);
+  refreshOpen();
+});
 
 // ---------- actions ----------
 
@@ -328,25 +445,31 @@ $("confirm-yes").addEventListener("click", () => {
 
 // ---------- filter and search ----------
 
-for (const b of document.querySelectorAll(".segmented button")) {
+for (const b of document.querySelectorAll(".tabs button")) {
   b.addEventListener("click", () => {
     filter = b.dataset.filter;
-    for (const x of document.querySelectorAll(".segmented button")) {
+    for (const x of document.querySelectorAll(".tabs button")) {
       x.setAttribute("aria-selected", String(x === b));
     }
-    render();
+    renderAnew();
   });
 }
-$("search").addEventListener("input", render);
+// Another search or filter starts at the top.
+function renderAnew() {
+  $("list").replaceChildren();
+  renderHistory();
+}
+$("search").addEventListener("input", renderAnew);
 $("search").addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("search").value) {
     e.preventDefault();
+    e.stopPropagation();
     $("search").value = "";
-    render();
+    renderAnew();
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && document.activeElement !== $("search") && !$("view-history").hidden) {
+  if (e.key === "/" && document.activeElement !== $("search") && view === "history") {
     e.preventDefault();
     $("search").focus();
   }
@@ -376,7 +499,7 @@ for (const site of PROVIDERS) {
 
 function renderSettings() {
   $("enabled").checked = settings.enabled;
-  $("off-banner").hidden = settings.enabled;
+  $("enabled-sub").textContent = settings.enabled ? "Links open in a pop-up, not in a new tab" : "Videos open in new tabs";
   $("keep-history").checked = settings.keepHistory;
   $("multiple").checked = settings.multiple;
 
@@ -385,10 +508,6 @@ function renderSettings() {
 
 $("enabled").addEventListener("change", (e) => {
   settings.enabled = e.target.checked;
-  saveSettings();
-});
-$("turn-on").addEventListener("click", () => {
-  settings.enabled = true;
   saveSettings();
 });
 $("open-whatsapp").addEventListener("click", () => chrome.tabs.create({ url: "https://web.whatsapp.com/" }));
@@ -401,36 +520,49 @@ $("keep-history").addEventListener("change", (e) => {
   saveSettings();
 });
 
-// Only the user can change this one, in the browser's own settings.
-$("browser-settings").insertAdjacentHTML("beforeend", UI.external);
-$("browser-settings").title = "Opens your browser's page for this extension";
+// Only the user can change this one, in the browser's own settings. So it's a button that leads
+// there, not a switch.
+chrome.extension.isAllowedIncognitoAccess().then((allowed) => {
+  const button = $("browser-settings");
+  $("private-sub").textContent = allowed ? "On, for videos that sites block." : `Turn on “${privateSwitchName()}”.`;
+  button.innerHTML = (allowed ? UI.check : "Turn on ") + UI.external;
+  button.classList.toggle("done", allowed);
+  button.title = "Browser settings";
+  if (allowed) button.setAttribute("aria-label", "On. Open the browser's settings");
+});
 $("browser-settings").addEventListener("click", () => {
   chrome.runtime.sendMessage({ type: "browser-settings" });
   window.close();
 });
-chrome.extension.isAllowedIncognitoAccess().then((allowed) => {
-  $("private-status").textContent = `“${privateSwitchName()}” is ${allowed ? "on" : "off"}.`;
-});
 
+// The history is never the first thing to see: every time the panel opens, it's hidden again.
 function showView(name) {
-  $("view-history").hidden = name !== "history";
-  $("view-settings").hidden = name !== "settings";
+  const from = view;
+  view = name;
+  for (const id of ["home", "history", "settings"]) $(`view-${id}`).hidden = id !== name;
   if (!$("confirm").hidden) setConfirming(false);
-  (name === "settings" ? $("close-settings") : $("open-settings")).focus();
+  render();
+  if (name === "history") $("search").focus();
+  else if (name === "settings") $("view-settings").querySelector(".back").focus();
+  else (from === "history" ? $("show-history") : $("open-settings")).focus();
 }
 $("open-settings").addEventListener("click", () => showView("settings"));
-$("close-settings").addEventListener("click", () => showView("history"));
+$("show-history").addEventListener("click", () => showView("history"));
+for (const button of [$("hide-history"), ...document.querySelectorAll(".back")]) {
+  button.addEventListener("click", () => showView("home"));
+}
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("view-settings").hidden) {
-    e.preventDefault();
-    showView("history");
-  }
+  if (e.key !== "Escape" || view === "home") return;
+  e.preventDefault(); // it would close the panel
+  showView("home");
 });
 
 // ---------- start ----------
 
 $("open-settings").innerHTML = UI.settings;
-$("close-settings").innerHTML = UI.back;
+for (const button of document.querySelectorAll(".back")) button.innerHTML = UI.back;
+$("history-icon").innerHTML = UI.clock;
+document.querySelector("#hide-history .btn-icon").innerHTML = UI.hide;
 document.querySelector(".search-icon").innerHTML = UI.search;
 $("version").textContent = `Link Player ${chrome.runtime.getManifest().version}`;
 if (navigator.platform.startsWith("Mac")) $("mod").textContent = "⌘";
@@ -448,13 +580,18 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
+// Shown once it's complete, or it would grow while you look. The windows may take longer to answer
+// than that is worth.
+const OPEN_WAITS_MS = 150;
+document.body.style.visibility = "hidden";
 Promise.all([
   chrome.storage.local.get(["history", "settings", "enabled"]),
   chrome.tabs.query({ url: "https://web.whatsapp.com/*" }).catch(() => []),
+  Promise.race([renderOpen(), new Promise((resolve) => setTimeout(resolve, OPEN_WAITS_MS))]),
 ]).then(([stored, tabs]) => {
   history = stored.history || [];
   settings = readSettings(stored);
   whatsappTab = tabs.find((tab) => !tab.incognito) || null;
   renderSettings();
   render();
-});
+}).finally(() => (document.body.style.visibility = ""));

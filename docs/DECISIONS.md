@@ -134,3 +134,12 @@ Sound needs the user's click, and Chrome passes one along only one step: from th
 
 ### 37. One still at the start, one at each stop
 **By:** Owner. Stills were taken whenever the pile looked, so they changed while a video played, which seemed broken. Now the window sends one when it starts and one when it stops, and the pile only asks for those it doesn't have. That's also fewer messages. A play icon on a dark card looked like an error; a shine says that something is coming.
+
+### 38. A small home, with the history behind a click
+**By:** Owner. The panel used to open with the list, so anyone looking at the screen saw every link and chat name. No setting to keep it open: one click is a small price, and a forgotten setting would undo it. It isn't a lock and doesn't claim to be.
+
+### 39. The panel looks like the stills, without real glass
+**By:** Owner (one design everywhere), Developer (the limit). The panel is a window of its own and can't see what's behind it, so a blur would have nothing to blur. Soft colors behind light cards give the same feeling.
+
+### 40. "Turn on" in soft green, then a tick in the same button
+**By:** Owner. Red or orange would make an optional permission look like a problem. Full green is for things that are on. The tick sits in the button, where the other rows have their switches, so that what's on can be read down one column.
