@@ -4,6 +4,13 @@ The code is in Git from 0.8.0 on. Earlier versions are listed from memory of the
 
 ## 2026-12-26
 
+- **0.12.0** Videos that Instagram blocks on other sites can be watched, in a private window.
+  - A **Watch in a private window** button on their cover. The window shows only the video, starts with sound, and needs no account.
+  - It needs the browser's **Allow in Incognito** once. The pop-up asks for it, and Settings shows its state. Both lead to the browser's page.
+  - **Open several videos at once** applies to these windows too.
+  - A floating bubble on WhatsApp Web says how many of them are open and brings them all to the front.
+  - Only one video plays at a time, over these windows and the pop-ups together.
+  - The player no longer runs on WhatsApp Web in private windows.
 - **0.11.3** Instagram videos that Instagram blocks on other sites stay in the pop-up, with their cover and the reason, instead of opening a new tab. The history keeps them as videos.
 
 ## 2026-12-24

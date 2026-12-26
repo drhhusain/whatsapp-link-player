@@ -1,5 +1,6 @@
 // Turns a shared link into an embeddable player URL, or null when the link is not a
-// supported video. Loaded by content.js, background.js, popup.js and player.js.
+// supported video. Loaded by content.js, background.js, popup.js, player.js and
+// player-solo.js.
 (() => {
   const YOUTUBE_ID = /^[\w-]{11}$/;
 
@@ -176,7 +177,15 @@
     return `https://www.youtube.com/watch?v=${id}`;
   }
 
+  // What the browser calls the switch that lets an extension run in private windows.
+  function privateSwitchName() {
+    const brands = (navigator.userAgentData?.brands || []).map((b) => b.brand);
+    if (brands.includes("Brave")) return "Allow in Private";
+    if (brands.includes("Microsoft Edge")) return "Allow in InPrivate";
+    return "Allow in Incognito";
+  }
+
   globalThis.__wlp = Object.assign(globalThis.__wlp || {}, {
-    toEmbed, isPlayerUrl, PROVIDERS, DEFAULT_SETTINGS, readSettings, youtubeWatchUrl,
+    privateSwitchName, toEmbed, isPlayerUrl, PROVIDERS, DEFAULT_SETTINGS, readSettings, youtubeWatchUrl,
   });
 })();

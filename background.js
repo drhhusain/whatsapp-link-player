@@ -15,7 +15,7 @@ const WHATSAPP = "https://web.whatsapp.com/*";
 // copy) until reloaded, so attach to any tab where no live copy answers.
 async function attachToOpenTabs() {
   const tabs = await chrome.tabs.query({ url: WHATSAPP, discarded: false });
-  await Promise.all(tabs.map((tab) => attachToTab(tab.id).catch(() => {})));
+  await Promise.all(tabs.filter((tab) => !tab.incognito).map((tab) => attachToTab(tab.id).catch(() => {})));
 }
 
 async function attachToTab(tabId) {
@@ -297,6 +297,134 @@ async function resolveShortLink(url) {
   }) || null;
 }
 
+// ---------- private window ----------
+
+// Instagram lets some videos play only on Instagram. For those, the pop-up offers its page in a
+// small private window. private-player.js leaves only the video.
+const PRIVATE_WINDOW = { type: "popup", incognito: true, width: 420, height: 780 };
+const INSTAGRAM_POST = /^https:\/\/www\.instagram\.com\/(reel|p)\/[\w-]+\//;
+
+const WINDOW_GAP = 12; // between windows side by side
+const WINDOW_STEP = 36; // between windows on top of each other
+
+// The open ones, oldest first: { windowId, tabId, url, slot, from }, `from` being
+// the WhatsApp tab. Changes run in order.
+let privateQueue = Promise.resolve();
+function withPrivateWindows(job) {
+  const result = privateQueue.then(async () => {
+    const { privateWindows = [] } = await chrome.storage.session.get("privateWindows");
+    const { next, value } = await job(privateWindows);
+    if (next) {
+      await chrome.storage.session.set({ privateWindows: next });
+      tellPrivateCount(next.length);
+    }
+    return value;
+  });
+  privateQueue = result.catch(() => {});
+  return result;
+}
+
+// For the bubble on WhatsApp Web (private-bubble.js).
+async function tellPrivateCount(count) {
+  const tabs = await chrome.tabs.query({ url: WHATSAPP, discarded: false });
+  for (const tab of tabs) chrome.tabs.sendMessage(tab.id, { type: "private-windows", count }).catch(() => {});
+}
+
+async function bringForward({ windowId }) {
+  const { state } = await chrome.windows.get(windowId);
+  await chrome.windows.update(windowId, { focused: true, ...(state === "minimized" && { state: "normal" }) });
+}
+
+// The one that played last ends up in front, and so goes on playing.
+const bringAllForward = () =>
+  withPrivateWindows(async (open) => {
+    const { privateTurn } = await chrome.storage.session.get("privateTurn");
+    const inOrder = [...open].sort((a, b) => (a.tabId === privateTurn) - (b.tabId === privateTurn));
+    for (const entry of inOrder) await bringForward(entry).catch(() => {});
+    return {};
+  });
+
+const askForClick = (tabId) =>
+  withPrivateWindows((open) => {
+    const from = open.find((w) => w.tabId === tabId)?.from;
+    if (from) chrome.tabs.sendMessage(from, { type: "private-ready", tabId }).catch(() => {});
+    return {};
+  }).catch(() => {});
+
+// One video at a time, over all private windows and pop-ups. `playing` is the private tab that
+// started, or null when a pop-up did.
+const passTurn = (playing) =>
+  withPrivateWindows(async (open) => {
+    if (playing !== null && !open.some((w) => w.tabId === playing)) return {};
+    for (const w of open) if (w.tabId !== playing) chrome.tabs.sendMessage(w.tabId, { type: "hold" }).catch(() => {});
+    if (playing === null) return {};
+    await chrome.storage.session.set({ privateTurn: playing });
+    const tabs = await chrome.tabs.query({ url: WHATSAPP, discarded: false });
+    for (const tab of tabs) chrome.tabs.sendMessage(tab.id, { type: "hold" }).catch(() => {});
+    return {};
+  }).catch(() => {});
+
+chrome.windows.onRemoved.addListener((windowId) =>
+  withPrivateWindows((open) => {
+    const left = open.filter((w) => w.windowId !== windowId);
+    return { next: left.length < open.length ? left : null };
+  }).catch(() => {}));
+
+// False when the browser doesn't let the extension into private windows.
+async function watchPrivately(playerUrl, sender) {
+  const url = playerUrl.match(INSTAGRAM_POST)?.[0];
+  if (!url || !sender.tab || !(await chrome.extension.isAllowedIncognitoAccess())) return false;
+  const { multiple } = readSettings(await chrome.storage.local.get(["settings", "enabled"]));
+
+  return withPrivateWindows(async (open) => {
+    const same = open.find((w) => w.url === url);
+    if (same) {
+      await bringForward(same);
+      return { value: true };
+    }
+    // As with the pop-ups: one at a time, unless the user wants several.
+    if (!multiple) {
+      for (const w of open) await chrome.windows.remove(w.windowId).catch(() => {});
+      open = [];
+    }
+    const slots = open.map((w) => w.slot);
+    let slot = 0;
+    while (slots.includes(slot)) slot++;
+    const created = await createPrivateWindow(url, slot, await chrome.windows.get(sender.tab.windowId));
+    const tabId = created.tabs[0].id;
+    showOnlyVideo(tabId).catch(() => {}); // fails if the page hasn't begun; see below
+    return { next: [...open, { windowId: created.id, tabId, url, slot, from: sender.tab.id }], value: true };
+  });
+}
+
+// Side by side from the browser's bottom right corner, then on top of those, a step higher.
+function createPrivateWindow(url, slot, browser) {
+  const width = Math.min(PRIVATE_WINDOW.width, browser.width);
+  const height = Math.min(PRIVATE_WINDOW.height, browser.height);
+  const columns = Math.max(1, Math.floor((browser.width + WINDOW_GAP) / (width + WINDOW_GAP)));
+  const layer = Math.floor(slot / columns);
+  const small = { ...PRIVATE_WINDOW, url, width, height };
+  const place = {
+    left: browser.left + browser.width - width - (slot % columns) * (width + WINDOW_GAP),
+    top: Math.max(browser.top, browser.top + browser.height - height - layer * WINDOW_STEP),
+  };
+  // Chrome refuses a place that is mostly off the screen. Then it may choose one itself.
+  return chrome.windows.create({ ...small, ...place }).catch(() => chrome.windows.create(small));
+}
+
+async function showOnlyVideo(tabId) {
+  const target = { tabId };
+  await chrome.scripting.insertCSS({ target, files: ["player-solo.css"] });
+  await chrome.scripting.executeScript({ target, files: ["private-player.js"], injectImmediately: true });
+}
+
+chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
+  if (change.status !== "loading" || !tab.incognito || !INSTAGRAM_POST.test(tab.url || "")) return;
+  // The window may still be opening: then it's on the list once the queue is through.
+  const isOurs = await withPrivateWindows((open) => ({ value: open.some((w) => w.tabId === tabId) }));
+  if (isOurs) showOnlyVideo(tabId).catch(() => {});
+});
+
 // ---------- messages ----------
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -312,7 +440,38 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     (msg.type === "delete" ? deleteRows : restoreRows)(msg.rows).then(() => reply(true));
     return true;
   }
+  if (msg?.type === "private-count") {
+    withPrivateWindows((open) => ({ value: open.length })).then(reply, () => reply(0));
+    return true;
+  }
+  if (msg?.type === "private-playing" || msg?.type === "popup-playing") {
+    if (sender.tab) passTurn(msg.type === "private-playing" ? sender.tab.id : null);
+    return;
+  }
+  // Hands the user's click over to the private window, see private-player.js: the window's page is
+  // there, so WhatsApp's page, where the click was, sends it a message. It loses the click if
+  // anything here waits before passing it on.
+  if (msg?.type === "private-ready") {
+    if (sender.tab) askForClick(sender.tab.id);
+    return;
+  }
+  if (msg?.type === "private-click" && Number.isInteger(msg.tabId)) {
+    chrome.tabs.sendMessage(msg.tabId, { type: "sound" }).catch(() => {});
+    return;
+  }
+  if (msg?.type === "bring-private-forward") {
+    bringAllForward();
+    return;
+  }
+  if (msg?.type === "browser-settings") {
+    chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
+    return;
+  }
   if (!msg || typeof msg.url !== "string") return;
+  if (msg.type === "watch-private") {
+    watchPrivately(msg.url, sender).then(reply, () => reply(false));
+    return true;
+  }
   if (msg.type === "log" && msg.entry) {
     logEntry({ ...msg.entry, url: msg.url });
     return;

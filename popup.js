@@ -1,5 +1,5 @@
 // History panel and settings (the extension's toolbar popup).
-const { toEmbed, readSettings, PROVIDERS, BRANDS, UI } = globalThis.__wlp;
+const { toEmbed, readSettings, privateSwitchName, PROVIDERS, BRANDS, UI } = globalThis.__wlp;
 const $ = (id) => document.getElementById(id);
 
 let history = [];
@@ -376,6 +376,17 @@ $("keep-history").addEventListener("change", (e) => {
   saveSettings();
 });
 
+// Only the user can change this one, in the browser's own settings.
+$("browser-settings").insertAdjacentHTML("beforeend", UI.external);
+$("browser-settings").title = "Opens your browser's page for this extension";
+$("browser-settings").addEventListener("click", () => {
+  chrome.runtime.sendMessage({ type: "browser-settings" });
+  window.close();
+});
+chrome.extension.isAllowedIncognitoAccess().then((allowed) => {
+  $("private-status").textContent = `“${privateSwitchName()}” is ${allowed ? "on" : "off"}.`;
+});
+
 function showView(name) {
   $("view-history").hidden = name !== "history";
   $("view-settings").hidden = name !== "settings";
@@ -418,7 +429,7 @@ Promise.all([
 ]).then(([stored, tabs]) => {
   history = stored.history || [];
   settings = readSettings(stored);
-  whatsappTab = tabs[0] || null;
+  whatsappTab = tabs.find((tab) => !tab.incognito) || null;
   renderSettings();
   render();
 });

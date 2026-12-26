@@ -1,6 +1,6 @@
 # Specification
 
-What Link Player must do, as of version 0.11.2. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
+What Link Player must do, as of version 0.12.0. The [README](../README.md) explains how to use it, [DECISIONS.md](DECISIONS.md) why it is this way.
 
 **Goal:** watch videos shared in WhatsApp Web without leaving the chat, and find links again later.
 
@@ -20,7 +20,12 @@ What Link Player must do, as of version 0.11.2. The [README](../README.md) expla
 | P2 | Supported: YouTube, Instagram, Facebook, X, Threads, Snapchat Spotlight, Vimeo, Loom. |
 | P3 | The video starts by itself, with sound, on every site. |
 | P4 | A post without a playable video opens in a tab. The page's content decides, not a timer. After 20 seconds without an answer it opens in a tab too, but the history keeps it as a video. |
-| P4a | A video that Instagram blocks on other sites stays in the pop-up, with its cover and the reason. Nothing opens by itself. |
+| P4a | A video that Instagram blocks on other sites stays in the pop-up, with its cover, the reason and a button. Nothing opens by itself. |
+| P4b | The button plays the video in a small private window that shows nothing else. It starts with sound; if the browser refuses, the first click there turns it on. The next blocked video takes that window's place, or gets its own when several videos may be open. |
+| P4c | If the browser doesn't allow the extension in private windows, the button asks for that and leads to the browser's settings. The panel's Settings show the state and lead there too, with a button, not a switch. |
+| P4d | In private windows the extension acts only in the one it opened. |
+| P4e | While private windows are open, a bubble on WhatsApp Web shows how many. It says what it is for a few seconds and while pointed at. A click brings all of them to the front, also minimized ones. It goes when the last one closes. |
+| P4f | Private windows and pop-ups share one turn: when a video starts in one, all others pause. Going to a private window plays its video, unless the user had paused it. |
 | P5 | Controls and title bar show while the pointer is over the pop-up, and go when it leaves, also while paused. |
 | P6 | A click on the picture plays or pauses. |
 
@@ -101,6 +106,7 @@ These belong to others and can change without notice.
 | WhatsApp's `#main header` and `#main footer` | Chat names go blank; pop-ups open over the message box |
 | `.mp4` addresses in Instagram and Threads pages | Slow videos open in a tab |
 | `copyright_blocked` and `EmbeddedMediaImage` in Instagram pages | Blocked videos open in a tab |
+| Chrome passing a click along with extension messages | The private window starts silent |
 | Class names in YouTube's and Facebook's players | Their controls no longer hide |
 | English `og:title` texts on Instagram, Threads and Snapchat | Titles go missing |
 

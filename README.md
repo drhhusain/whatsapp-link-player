@@ -4,7 +4,7 @@ A Chrome extension for WhatsApp Web. It plays shared videos in a floating window
 
 - **Videos play in place:** YouTube (videos, Shorts, live, `t=` start times), Instagram (Reels and video posts), Facebook (videos, Reels, short links), X, Threads, Snapchat Spotlight, Vimeo and Loom.
 - **Posts without a playable video** (a text post on X, a photo on Instagram) open in a new tab by themselves after a second or two.
-- **Instagram videos that Instagram blocks on other sites** show their cover and the reason in the pop-up.
+- **Instagram videos that Instagram blocks on other sites** show their cover and a **Watch in a private window** button. See [Blocked Instagram videos](#blocked-instagram-videos).
 - **Other links** open in a new tab, as usual.
 - **History:** links you click are saved with the chat they came from and the time, and videos with their title. Click the toolbar icon to see the list.
 
@@ -51,6 +51,7 @@ Download the ZIP again and replace the files in your folder. Then click the relo
 | "Manifest file is missing or unreadable" | You selected the outer folder. Click **Retry** or **Load unpacked**, open `whatsapp-link-player-main`, and select the `whatsapp-link-player-main` folder inside it. |
 | The extension vanished or stopped loading | The folder was moved or deleted. Put it back, or click **Load unpacked** again. |
 | Links still open in a tab | Click the toolbar icon and check that **Pop-up** is on, and that the site is on in Settings. |
+| The private window shows Instagram's whole page or a login | Instagram sometimes asks for a login, or changed its page. Close the window and try again later. |
 | A video says it's unavailable | Its owner may not allow embedding, or it needs you to be signed in. Click ↗ to open it on its own site. |
 
 ## Uninstall
@@ -95,20 +96,38 @@ Click the extension's toolbar icon.
 
 - **Open several videos at once:** see [Multiple pop-ups](#multiple-pop-ups).
 - **Sites that open in a pop-up:** switch each site on or off.
+- **Videos that Instagram blocks on other sites:** shows whether the browser allows private windows, and opens the browser's page where you can change it.
 - **History:** stop saving links, export all of them as CSV (time, site, title, chat, URL), or clear them. Clearing can be undone.
 - A short list of what you can do with the player.
+
+## Blocked Instagram videos
+
+Instagram lets some videos, often ones with licensed music, play only on Instagram. The pop-up shows their cover and a **Watch in a private window** button. It opens Instagram's page in a small private window and shows only the video. You need no account, and the page isn't saved in your browser history. The link itself stays in this extension's list, like any other. The video starts with sound. If your connection is slow it may start silent; then click it once.
+
+While such a window is open, a **bubble** floats at the top right of the chat with the number of open windows. Click it to bring them all to the front. With **Open several videos at once** on, each blocked video gets its own window; otherwise the next one replaces the last.
+
+Only one video plays at a time, over the private windows and the pop-ups together. Going to a private window plays its video and pauses the others. A video you paused yourself stays paused.
+
+Your browser has to allow this once:
+
+1. In the pop-up or in Settings, click the button that opens the browser's settings.
+2. Turn on **Allow in Incognito** (Brave: **Allow in Private**, Edge: **Allow in InPrivate**).
+3. Click the link in the chat again.
+
+In private windows the extension acts only in the one it opened for a video. It doesn't run on WhatsApp Web there.
 
 ## Permissions
 
 | Permission | Why |
 | --- | --- |
 | `web.whatsapp.com` | Runs the player on WhatsApp Web, and lets the panel find that tab to play a video in it. |
-| `instagram.com`, `threads.com`, `threads.net`, `snapchat.com` | Reads video titles and follows Instagram and Snapchat short links. The other sites offer titles to anyone, so they need no permission. |
+| `instagram.com`, `threads.com`, `threads.net`, `snapchat.com` | Reads video titles and follows Instagram and Snapchat short links. On Instagram, also shows only the video in the private window. The other sites offer titles to anyone, so they need no permission. |
 | `facebook.com`, `fb.watch` | Reads video titles and follows Facebook short links to the video. |
 | Running inside the video players | In every site's embedded player: starts the video with sound, hides the controls when you point elsewhere, and shows only the video of a post. |
 | `declarativeNetRequestWithHostAccess` | Removes two headers, only inside this extension's player window: the one that stops Facebook, Instagram and Threads from starting by themselves, and the one that stops Snapchat's embed from loading in an extension page. |
 | `favicon` | Shows site icons in the history from Chrome's own icon cache. No request leaves your computer. |
 | `scripting` | Attaches the player to WhatsApp Web tabs that were already open when the extension was installed, updated or switched on. |
+| **Allow in Incognito** (optional, off until you turn it on) | Plays [blocked Instagram videos](#blocked-instagram-videos) in a private window. Used for nothing else. |
 | `storage` | Keeps settings and history on this computer (up to 500 links). |
 
 ## Privacy
@@ -116,6 +135,7 @@ Click the extension's toolbar icon.
 - **Your history stays on this computer.** The list of links, chat names and times isn't sent anywhere.
 - **Titles come from the video's own site.** To show a title, the extension asks YouTube, Facebook or whichever site the video is on about that link, without your login. That also happens for videos already in the list that have no title yet, but not while **Save links I open** is off.
 - **Playing a video loads it from its site**, also without your login.
+- **The private window** opens Instagram's own page. It doesn't use the Instagram login of your normal windows.
 
 ## How it works
 
@@ -125,10 +145,12 @@ Click the extension's toolbar icon.
 | `icons.js` | Site logos (official marks from [Simple Icons](https://simpleicons.org), CC0) and UI icons. |
 | `content.js` | On WhatsApp Web: catches link clicks, reports them for the history, and draws the player window (in a shadow root, so WhatsApp's styles can't leak in). |
 | `page-hook.js` | Runs in WhatsApp's own page and wraps `window.open`, for links WhatsApp opens from code (for example, link preview cards). |
-| `background.js` | Writes history (one writer, so two WhatsApp tabs can't overwrite each other), fetches titles, follows short links, attaches the player to WhatsApp tabs that are already open, opens posts without a video in a tab, and sets the header rules above. |
+| `background.js` | Writes history (one writer, so two WhatsApp tabs can't overwrite each other), fetches titles, follows short links, attaches the player to WhatsApp tabs that are already open, opens posts without a video in a tab, opens and tracks the private windows, and sets the header rules above. |
 | `player.html` / `player.js` | Hosts every player except YouTube. WhatsApp's Content Security Policy allows only `*.youtube.com` frames, so the others go through this extension page. It frames only known player URLs. |
 | `player-start.js` | Runs inside Facebook, Instagram, X, Threads and Snapchat embeds: starts the video with sound and reports its shape. Leaves the controls alone once you use them. |
-| `player-solo.js` / `.css` | Runs inside Instagram, X, Threads and Snapchat embeds: shows only the post's video, with Chrome's own controls, or reports that there is none. |
+| `player-solo.js` / `.css` | Runs inside Instagram, X, Threads and Snapchat embeds: shows only the post's video, with Chrome's own controls, or reports that there is none. For a blocked video it shows the cover and the button. |
+| `private-bubble.js` | On WhatsApp Web: the bubble that counts the private windows and brings them back. |
+| `private-player.js` | Runs only in the private window opened for a blocked Instagram video: shows only the video, with its sound on. |
 | `insert-node.js` | Adds the player window to the page, without WhatsApp's policy notice landing on this extension's error page. |
 | `player-sync.js` | Runs inside every embed: lets only one pop-up play at a time, and reports clicks and `Esc` made inside the player. |
 | `player-drag.js` | Runs inside every embed: lets you move the pop-up by dragging the video. |
@@ -145,6 +167,6 @@ More about the project: [what it must do](docs/SPEC.md), [why it is this way](do
 - Videos whose owners turned off embedding show an error in the player. Use ↗.
 - Pop-ups live inside the WhatsApp Web tab. They don't stay on top when you switch to another tab or app.
 - In Brave on Windows, dragging by the video has been seen to jitter. Dragging by the title bar is smooth.
-- Some Instagram videos (often ones with licensed music) only play on Instagram. The pop-up shows their cover and says so. The button in its title bar opens the video on Instagram.
+- Some Instagram videos (often ones with licensed music) only play on Instagram. Those need the [private window](#blocked-instagram-videos). Instagram may ask for a login there after all; the window then shows its normal page.
 - TikTok, Dailymotion, Reddit and Twitch links open in a tab. TikTok is blocked in India, Dailymotion and Reddit refused to load in testing, and Twitch doesn't allow embedding in an extension page.
 - The chat name comes from WhatsApp's page layout (`#main header`). If WhatsApp changes that layout, the name may come out blank while the rest keeps working.

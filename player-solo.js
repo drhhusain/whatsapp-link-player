@@ -44,16 +44,33 @@
 
   function showBlocked(cover) {
     fillWith(cover);
-    const notice = document.createElement("p");
+    const report = (message) => window.parent.postMessage(message, location.ancestorOrigins[0]);
+    const notice = document.createElement("div");
     notice.setAttribute("data-wlp-notice", "");
-    notice.textContent = "For copyright reasons, Instagram doesn't let this video play outside Instagram.";
     document.body.append(notice);
-    // The cover is a link to Instagram.
+
+    let onButton = null;
+    function say(text, button, hint, action) {
+      const parts = [["p", text], ["button", button], ["small", hint]].map(([tag, textContent]) =>
+        Object.assign(document.createElement(tag), { textContent }));
+      notice.replaceChildren(...parts);
+      onButton = action;
+    }
+    say("Instagram doesn't let this video play on other sites.", "Watch in a private window",
+      "No account needed. Not saved in your browser history.", () => report({ type: "wlp:watch-private" }));
+    // content.js answers this when the browser doesn't let the extension into private windows.
+    window.addEventListener("message", (e) => {
+      if (e.source !== window.parent || e.data !== "wlp:private-off") return;
+      say(`To watch it here, turn on “${globalThis.__wlp.privateSwitchName()}” for Link Player. You do this only once.`,
+        "Open browser settings", "Then click the link in the chat again.",
+        () => report({ type: "wlp:browser-settings" }));
+    });
+    // The cover is a link to Instagram, so only the button does something.
     window.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (e.isTrusted && e.target.closest?.("[data-wlp-notice] button")) onButton();
     }, true);
-    const report = (message) => window.parent.postMessage(message, location.ancestorOrigins[0]);
     report({ type: "wlp:blocked" });
     const reportShape = () =>
       cover.naturalWidth && report({ type: "wlp:shape", ratio: cover.naturalHeight / cover.naturalWidth });

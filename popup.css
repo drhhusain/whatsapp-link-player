@@ -218,6 +218,12 @@ label.row:hover, .site:hover { background: var(--surface-hover); }
 .row-title { font-weight: 550; }
 .row-sub { color: var(--muted); font-size: 12px; }
 .row-actions { display: flex; align-items: center; gap: 2px; margin: -4px -6px -4px 0; }
+/* Leads out of the panel, to the browser's own settings. */
+.out-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+}
+.out-btn svg { width: 14px; height: 14px; color: var(--muted); }
 /* Two columns, so that all sites and the history options are in view at once. */
 .sites { display: grid; grid-template-columns: 1fr 1fr; }
 .site { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; }

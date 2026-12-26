@@ -89,4 +89,22 @@ The owner found the layer not worth it. It is kept outside the main branch. Drag
 **By:** Owner. A set was written and taken out again. Changes are checked by hand and with throwaway scripts during development.
 
 ### 23. Blocked Instagram videos stay in the pop-up, without playing
-**By:** Owner (stay in the pop-up, never send people to Instagram), Developer (don't get around the block). Instagram leaves the video out of the embed when copyright limits it to Instagram. The form of the link makes no difference: eight were tried. Its full page refuses to load inside other pages. Playing the video anyway would mean defeating that block. A small Instagram window was built and dropped, because not everyone has an account.
+**By:** Owner (stay in the pop-up, never send people to Instagram), Developer (don't get around the block). Instagram leaves the video out of the embed when copyright limits it to Instagram. The form of the link makes no difference: eight were tried. Its full page refuses to load inside other pages. Playing the video anyway would mean defeating that block. A small Instagram window was built and dropped, because not everyone has an account. Decision 24 adds a way to watch them after all.
+
+### 24. A private window for blocked Instagram videos, on request
+**By:** Owner. The window shows Instagram's own page, where the video is allowed to play, so nothing is bypassed. Private, so that the video stays out of the browser history and away from your own login. It opens only from a button, because a window that appears by itself is what the extension exists to avoid.
+
+### 25. A button to the browser's settings, not a switch
+**By:** Owner. Only the user can allow an extension in private windows. A switch in our panel would pretend to change it.
+
+### 26. In private windows, nothing but that video
+**By:** Developer. The permission covers every private window, but only this one is needed. The price: whoever used the player on WhatsApp Web in a private window loses it there.
+
+### 27. A bubble that finds the private windows
+**By:** Owner. A window gets lost behind others; a pop-up doesn't. The bubble moves slowly so that it is noticed without disturbing, and stays still for people who turned animations off in their system. It sits under the chat's header, because the message box and the pop-ups are at the bottom.
+
+### 28. Private windows take turns with the pop-ups
+**By:** Owner. Two videos sounding at once is never wanted, wherever they play. The background script passes the turn on, because the windows can't see each other.
+
+### 29. The click on the button also allows the sound
+**By:** Owner (no second click), Developer (how). Browsers start sound only after a click on the page, and the new window has had none. Chrome passes a click along with extension messages, for about five seconds. So the window reports that it's ready, and WhatsApp's page, where the click was, sends it a message through the background script.

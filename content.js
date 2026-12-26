@@ -1,7 +1,10 @@
 // Content script on web.whatsapp.com: records the links you open and plays supported
 // videos in floating, movable, resizable windows instead of new tabs.
 (() => {
-  const { toEmbed, readSettings, insertNode, BRANDS, UI } = globalThis.__wlp;
+  // Allowed in private windows, the extension only opens blocked videos there (background.js).
+  if (chrome.extension.inIncognitoContext) return;
+
+  const { toEmbed, readSettings, insertNode, createPrivateBubble, BRANDS, UI } = globalThis.__wlp;
   const DEDUPE_MS = 1500;
 
   let settings = readSettings({});
@@ -16,6 +19,7 @@
   function detach() {
     listeners.abort();
     closeAll();
+    bubble.remove();
     if (!chrome.runtime?.id) return; // cut off: Chrome already dropped the ones below
     chrome.storage.onChanged.removeListener(onStorageChanged);
     chrome.runtime.onMessage.removeListener(onMessage);
@@ -121,12 +125,26 @@
 
   function onMessage(msg, _sender, reply) {
     if (msg?.type === "ping") reply(true); // background.js checks this copy is alive
+    if (msg?.type === "private-ready" && navigator.userActivation.isActive) {
+      chrome.runtime.sendMessage({ type: "private-click", tabId: msg.tabId }).catch(() => {});
+    }
+    if (msg?.type === "hold") holdAll(); // a video in a private window started
+    if (msg?.type === "private-windows") bubble.setCount(msg.count);
     // "Play" from the history panel.
     if (msg?.type !== "play" || typeof msg.url !== "string") return;
     const embed = toEmbed(msg.url);
     if (embed) openPlayer(embed, msg.url);
   }
   chrome.runtime.onMessage.addListener(onMessage);
+
+  // ---------- private windows ----------
+
+  const bubble = createPrivateBubble(() => {
+    if (isAttached()) chrome.runtime.sendMessage({ type: "bring-private-forward" }).catch(() => {});
+  });
+  chrome.runtime.sendMessage({ type: "private-count" }, (count) => {
+    if (!chrome.runtime.lastError && !listeners.signal.aborted) bubble.setCount(count);
+  });
 
   // ---------- pop-ups ----------
 
@@ -449,6 +467,11 @@
     });
   }
 
+  function holdAll() {
+    turn = null;
+    for (const popup of popups) popup.send("wlp:pause");
+  }
+
   // The link is already open in a pop-up: bring that one forward and play it.
   function showAgain(popup) {
     raise(popup);
@@ -462,6 +485,16 @@
   function openInTab(popup, certain) {
     closePopup(popup);
     if (isAttached()) chrome.runtime.sendMessage({ type: "no-video", url: popup.url, certain }).catch(() => {});
+  }
+
+  // A blocked video's button. Without the browser's permission, the pop-up asks for it instead.
+  function watchPrivately(popup) {
+    if (!isAttached()) return;
+    chrome.runtime.sendMessage({ type: "watch-private", url: popup.src }, (opened) => {
+      if (chrome.runtime.lastError) return;
+      if (opened) closePopup(popup);
+      else popup.send("wlp:private-off");
+    });
   }
 
   function createPopup(embed, url) {
@@ -624,6 +657,7 @@
           if (turn && turn !== popup && message.byUser !== true) return popup.send("wlp:pause");
           if (!hasPlayed && isAttached()) chrome.runtime.sendMessage({ type: "played", url }).catch(() => {});
           hasPlayed = true;
+          if (isAttached()) chrome.runtime.sendMessage({ type: "popup-playing" }).catch(() => {});
           return giveTurn(popup);
         case "wlp:clicked":
           return backToTyping();
@@ -638,6 +672,11 @@
           return onVideoDrag(message);
         case "wlp:blocked": // still a video for the history, which once listed these as links
           if (isAttached()) chrome.runtime.sendMessage({ type: "played", url }).catch(() => {});
+          return;
+        case "wlp:watch-private":
+          return watchPrivately(popup);
+        case "wlp:browser-settings":
+          if (isAttached()) chrome.runtime.sendMessage({ type: "browser-settings" }).catch(() => {});
           return;
         case "wlp:no-video":
           return openInTab(popup, message.certain === true);
